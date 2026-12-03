@@ -32,7 +32,6 @@
 			<p>
 				you'll need your saved track and your
 				<a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a> recording.
-				we'll ask you to log in with hack club and connect hackatime first.
 			</p>
 			<a href="/submit/individual" class="btn">submit</a>
 		</section>

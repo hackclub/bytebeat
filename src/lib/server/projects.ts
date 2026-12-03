@@ -60,6 +60,32 @@ export function listProjects(userId: number) {
 		.orderBy(desc(projects.updatedAt));
 }
 
+const GUEST_SUB = 'bytebeat:club-guest';
+let guestId: number | null = null;
+
+export async function clubGuestId() {
+	if (guestId !== null) return guestId;
+	const [row] = await db
+		.insert(users)
+		.values({ sub: GUEST_SUB, username: 'a club member' })
+		.onConflictDoUpdate({ target: users.sub, set: { updatedAt: new Date() } })
+		.returning({ id: users.id });
+	return (guestId = row.id);
+}
+
+const HOUR = 3600_000;
+const GUEST_SAVES_PER_HOUR = 200;
+const guestSaves = new Map<string, number[]>();
+
+export function allowGuestSave(address: string) {
+	const now = Date.now();
+	const recent = (guestSaves.get(address) ?? []).filter((t) => now - t < HOUR);
+	if (recent.length >= GUEST_SAVES_PER_HOUR) return false;
+	recent.push(now);
+	guestSaves.set(address, recent);
+	return true;
+}
+
 export async function createProject(userId: number, input: ProjectInput) {
 	for (let attempt = 0; attempt < 5; attempt++) {
 		const id = newProjectId();

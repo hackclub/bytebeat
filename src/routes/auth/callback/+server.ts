@@ -29,7 +29,7 @@ export const GET = async ({ url, cookies }) => {
 	const banned = user.role === 'banned' || (await linkedHackatimeBanned(user));
 	if (banned) redirect(302, FRAUD_URL, { external: [FRAUD_URL] });
 
-	await createSession(cookies, user.id);
+	await createSession(cookies, user.id, accessToken);
 
 	if (!user.hackatimeToken) {
 		if (next !== '/') cookies.set(NEXT_COOKIE, next, { ...cookieOpts, maxAge: 60 * 10 });

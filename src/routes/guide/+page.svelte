@@ -146,7 +146,8 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 			{/if}
 		{:else if track.value === 'club'}
 			<p class="callout">
-				make sure you have the <a href="/editor" target="_blank">editor</a> open!
+				make sure you're in person at your club when you do this, and make sure you have the
+				<a href="/editor" target="_blank">editor</a> open!
 			</p>
 		{/if}
 		{#if !locked}
@@ -210,10 +211,34 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 			this type of shape is called a <b>sawtooth wave</b>, because it looks like the teeth of a saw. you just
 			heard it as a low buzz.
 		</p>
-		<p>
-			one climb takes 256 samples, so it happens 8000 / 256 = 31.25 times a second.
-			this means that the frequency of the note, measured in hertz (hz), is 31.25.
+		<p class="callout">
+			math is scary! bytebeat uses a bit of it, but we'll keep it simple and go through it slowly,
+			one step at a time.
 		</p>
+		<p>so how low is that buzz? let's work it out:</p>
+		<ol class="plain">
+			<li>
+				the computer plays <b>8,000 samples every second</b>. that's how fast <code>t</code> counts
+				up.
+			</li>
+			<li>
+				one climb of the wave goes from 0 up to 255, then wraps. counting the 0, that's
+				<b>256 samples</b> for one climb.
+			</li>
+			<li>
+				how many climbs fit in one second? split the 8,000 samples into groups of 256:
+				8000 ÷ 256 = <b>31.25</b>. so the wave repeats 31.25 times every second.
+			</li>
+			<li>
+				<b>hertz (hz)</b> just means "times per second". the wave repeats 31.25 times a second, so
+				the note is <b>31.25 hz</b>.
+			</li>
+			<li>
+				more hz means a higher note. 31.25 hz is really low, close to the lowest notes people can
+				hear, which is why it sounds like a buzz.
+			</li>
+		</ol>
+		<p class="eq">8,000 samples a second ÷ 256 samples a climb = <b>31.25 hz</b></p>
 		<p>
 			go to the <a href="/editor" target="_blank">editor</a> and see how <code>t</code> sounds.
 		</p>
@@ -227,7 +252,9 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 		</p>
 		<p>
 			to raise the pitch, make the wave repeat faster. <code>t * 2</code> climbs twice as fast as
-			<code>t</code>, so it wraps around twice as often and wil play a higher note:
+			<code>t</code>, so it wraps around twice as often and wil play a higher note. same steps as
+			before: <code>t * 2</code> reaches 256 in only 128 samples, so one climb is 128 samples, and
+			8000 ÷ 128 = 62.5 climbs a second:
 		</p>
 		<p class="eq">
 			8000 samples a second × 2 ÷ 256 = <b>62.5 hz</b> ≈ the note <b>B1</b>
@@ -391,10 +418,20 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 	<section id="share">
 		<h2><span>07</span> save and share</h2>
 		<p>
-			in the editor, press save (or <kbd>ctrl</kbd>+<kbd>s</kbd>). you need to be logged in, and
-			your song is saved to your account. you'll get a link to it that anyone can open, and saving
-			again updates the same link. if you open someone else's link, saving makes your own copy.
+			in the editor, press save (or <kbd>ctrl</kbd>+<kbd>s</kbd>). you'll get a link to your song
+			that anyone can open.
 		</p>
+		{#if track.value === 'club'}
+			<p class="callout">
+				at a club workshop you don't need to log in. every save makes a new link, so send the
+				newest one to your club leader.
+			</p>
+		{:else}
+			<p>
+				log in first, and your song is saved to your account. saving again updates the same link.
+				if you open someone else's link, saving makes your own copy.
+			</p>
+		{/if}
 		<h3>if something sounds wrong</h3>
 		<ul class="plain">
 			<li>
@@ -431,6 +468,10 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 				recording covers the time you spent on it.
 			</p>
 		{/if}
+		<p>
+			before you submit, check your song against the <a href="/requirements">requirements</a> to
+			make sure it matches all of them!
+		</p>
 		<p><a href="/submit" class="btn">ready to submit? click here</a></p>
 	</section>
 	{/if}

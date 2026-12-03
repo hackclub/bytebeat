@@ -76,9 +76,14 @@
 			come back here.
 		</p>
 	{:else}
+		<p class="notice warn" role="note">
+			<b>you only get one try!</b> once you submit, you can't change it or submit again. check your
+			song against the <a href="/requirements">requirements</a> first.
+		</p>
 		<p>
-			you can only submit once, so check the <a href="/requirements">requirements</a> first. we'll
-			contact you at <b>{data.email}</b>.
+			if your project is approved, you'll get a dm from the bytebeat bot on slack, and your grant
+			will be sent to <b>{data.email}</b> on
+			<a href="https://hcb.hackclub.com" target="_blank" rel="noopener">hcb</a>.
 		</p>
 		{#if !data.open}
 			<p class="notice">submissions aren't open yet. you can look, but you can't send it.</p>
@@ -89,14 +94,16 @@
 			method="POST"
 			enctype="multipart/form-data"
 			onsubmit={(e) => {
-				if (sending) e.preventDefault();
+				if (sending || !confirm("you only get one try. submit this now? you can't change it after.")) {
+					e.preventDefault();
+					return;
+				}
 				sending = true;
 			}}
 		>
 			<h2>your project</h2>
 			<label>
-				<span>project name</span>
-				<small>pick one of your saved tracks. we'll get its link from here.</small>
+				<span>what project are you submitting?</span>
 				<select name="projectId" required>
 					{#each data.projects as p (p.id)}
 						<option value={p.id} selected={v?.projectId === p.id}>{p.title} ({p.id})</option>
@@ -117,7 +124,7 @@
 				/>
 				{#if preview}<img class="preview" src={preview} alt="your screenshot" />{/if}
 			</label>
-			{@render area('lapseLinks', 'every lapse timelapse link, comma separated', 'https://lapse.hackclub.com/...', 3)}
+			{@render area('lapseLinks', 'every lapse timelapse link, comma separated', 'like https://lapse.hackclub.com/timelapse/6nlke0-j60YQ', 3)}
 			<fieldset>
 				<legend>bonuses you did (optional)</legend>
 				{#each data.bonuses as b (b)}
@@ -130,30 +137,47 @@
 
 			<h2>about you</h2>
 			<p class="muted">we need this to check that you're eligible and to send your reward.</p>
+			{#if data.known.name || data.known.birthday || data.known.address}
+				<dl class="known">
+					{#if data.known.name}<dt>name</dt><dd>{data.known.name}</dd>{/if}
+					{#if data.known.birthday}<dt>birthday</dt><dd>{data.known.birthday}</dd>{/if}
+					{#if data.known.address}<dt>address</dt><dd>{data.known.address}</dd>{/if}
+				</dl>
+				<p class="muted">
+					this comes from your
+					<a href="https://auth.hackclub.com" target="_blank" rel="noopener">hack club auth</a> account.
+					wrong? fix it there, then log out and back in.
+				</p>
+			{/if}
+			{#if !data.known.name}
+				<div class="row">
+					{@render text('firstName', 'first name', 'given-name', { value: data.firstName })}
+					{@render text('lastName', 'last name', 'family-name')}
+				</div>
+			{/if}
 			<div class="row">
-				{@render text('firstName', 'first name', 'given-name', { value: data.firstName })}
-				{@render text('lastName', 'last name', 'family-name')}
-			</div>
-			<div class="row">
-				{@render text('birthday', 'birthday', 'bday', { type: 'date' })}
+				{#if !data.known.birthday}{@render text('birthday', 'birthday', 'bday', { type: 'date' })}{/if}
 				{@render text('githubUsername', 'github username (optional)', 'off', { optional: true })}
 			</div>
-			{@render text('address1', 'address line 1', 'address-line1')}
-			{@render text('address2', 'address line 2 (optional)', 'address-line2', { optional: true })}
-			<div class="row">
-				{@render text('city', 'city', 'address-level2')}
-				{@render text('state', 'state / province', 'address-level1')}
-			</div>
-			<div class="row">
-				{@render text('zip', 'zip / postal code', 'postal-code')}
-				{@render text('country', 'country', 'country-name')}
-			</div>
+			{#if !data.known.address}
+				{@render text('address1', 'address line 1', 'address-line1')}
+				{@render text('address2', 'address line 2 (optional)', 'address-line2', { optional: true })}
+				<div class="row">
+					{@render text('city', 'city', 'address-level2')}
+					{@render text('state', 'state / province', 'address-level1')}
+				</div>
+				<div class="row">
+					{@render text('zip', 'zip / postal code', 'postal-code')}
+					{@render text('country', 'country', 'country-name')}
+				</div>
+			{/if}
 
 			<h2>finally, some feedback</h2>
 			{@render area('heardFrom', 'how did you hear about bytebeat?', '', 2)}
 			{@render area('doingWell', 'what are we doing well?', '', 2)}
 			{@render area('improve', 'how can we improve?', '', 2)}
 
+			<p class="muted">remember: you only get one try, so double check everything above.</p>
 			<button class="btn" disabled={sending || !data.open}>{sending ? 'submitting...' : 'submit'}</button>
 		</form>
 	{/if}
@@ -220,6 +244,19 @@
 	form p {
 		margin: 0;
 	}
+	.known {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.3rem 1.2rem;
+		margin: 0;
+	}
+	.known dt {
+		color: var(--muted);
+	}
+	.known dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
 	fieldset {
 		margin: 0;
 		padding: 1rem;
@@ -263,6 +300,10 @@
 	}
 	button {
 		align-self: flex-start;
+	}
+	.notice.warn {
+		border-left-color: var(--orange);
+		border: 2px solid var(--orange);
 	}
 	.notice {
 		padding: 0.6rem 0.9rem;

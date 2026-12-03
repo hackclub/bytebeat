@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
+import { authDetails, type AuthDetails } from '#lib/server/auth.ts';
 import { airtableReady, createRecord, inAirtable, uploadAttachment } from '#lib/server/airtable.ts';
 import { db } from '#lib/server/db/index.ts';
 import { projects, submissions, users } from '#lib/server/db/schema.ts';
@@ -29,18 +30,42 @@ const FIELDS = {
 	improve: 'tell us how we can improve.'
 } as const;
 type Field = keyof typeof FIELDS;
-const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 
+const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 const BONUSES = ['plot twist', 'tiny tune', 'smooth operator'];
 
-const isHttps = (s: string) => URL.canParse(s) && new URL(s).protocol === 'https:';
+function fromAuth(d: AuthDetails | null): Partial<Record<Field, string>> {
+	if (!d) return {};
+	return {
+		...(d.firstName && d.lastName && { firstName: d.firstName, lastName: d.lastName }),
+		...(d.birthday && { birthday: d.birthday }),
+		...(d.address && {
+			address1: d.address.line1,
+			address2: d.address.line2,
+			city: d.address.city,
+			state: d.address.state,
+			zip: d.address.zip,
+			country: d.address.country
+		})
+	};
+}
 
-export const load = async ({ locals }) => {
+function isLapseLink(s: string) {
+	if (!URL.canParse(s)) return false;
+	const u = new URL(s);
+	return (
+		u.protocol === 'https:' &&
+		u.hostname === 'lapse.hackclub.com' &&
+		/^\/timelapse\/[\w-]+\/?$/.test(u.pathname)
+	);
+}
+
+export const load = async ({ locals, cookies }) => {
 	const user = locals.user;
 	if (!user) redirect(302, `/auth/login?next=${HERE}`);
 	if (!user.hackatimeToken) redirect(302, `/auth/hackatime?next=${HERE}`);
 
-	const [mine, sent] = await Promise.all([
+	const [mine, sent, details] = await Promise.all([
 		listProjects(user.id),
 		db
 			.select({
@@ -53,8 +78,10 @@ export const load = async ({ locals }) => {
 			.from(submissions)
 			.innerJoin(projects, eq(projects.id, submissions.projectId))
 			.where(eq(submissions.userId, user.id))
-			.orderBy(desc(submissions.createdAt))
+			.orderBy(desc(submissions.createdAt)),
+		authDetails(cookies)
 	]);
+	const known = fromAuth(details);
 
 	return {
 		projects: mine,
@@ -63,12 +90,21 @@ export const load = async ({ locals }) => {
 		email: user.email,
 		firstName: user.firstName ?? '',
 		verified: user.verificationStatus === 'verified',
-		open: airtableReady()
+		open: airtableReady(),
+		known: {
+			name: known.firstName ? `${known.firstName} ${known.lastName}` : null,
+			birthday: known.birthday ?? null,
+			address: known.address1
+				? [known.address1, known.address2, known.city, known.state, known.zip, known.country]
+						.filter(Boolean)
+						.join(', ')
+				: null
+		}
 	};
 };
 
 export const actions = {
-	default: async ({ locals, request, url }) => {
+	default: async ({ locals, request, url, cookies }) => {
 		const user = locals.user;
 		if (!user) redirect(302, `/auth/login?next=${HERE}`);
 		const hackatimeId = user.hackatimeUserId;
@@ -84,12 +120,19 @@ export const actions = {
 
 		if (!airtableReady()) return invalid("submissions aren't open yet.", 503);
 
-		for (const k of FIELD_NAMES) if (FIELDS[k] && !values[k]) return invalid(FIELDS[k]);
+		const known = fromAuth(await authDetails(cookies));
+		Object.assign(values, known);
+		for (const k of FIELD_NAMES)
+			if (FIELDS[k] && !values[k] && !(k in known)) return invalid(FIELDS[k]);
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(values.birthday)) return invalid('enter your birthday.');
 
-		const lapseLinks = values.lapseLinks.split(/[\s,]+/).filter(Boolean);
-		if (!lapseLinks.length || !lapseLinks.every(isHttps))
-			return invalid('every timelapse link must start with https://');
+		const lapseLinks = [...new Set(values.lapseLinks.split(/[\s,]+/).filter(Boolean))];
+		if (!lapseLinks.length) return invalid(FIELDS.lapseLinks);
+		const notLapse = lapseLinks.find((l) => !isLapseLink(l));
+		if (notLapse)
+			return invalid(
+				`"${notLapse.slice(0, 100)}" isn't a lapse timelapse link. they look like https://lapse.hackclub.com/timelapse/...`
+			);
 
 		if (!(screenshot instanceof File) || screenshot.size === 0)
 			return invalid('add a screenshot of your project.');
@@ -106,8 +149,6 @@ export const actions = {
 		const link = `${url.origin}/editor/${track.id}`;
 		let recordId: string | null;
 		try {
-			// locking the user's row means two submits at once can't both get through. if airtable
-			// fails, the row in submissions is rolled back so they can try again
 			recordId = await db.transaction(async (tx) => {
 				await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
 				const [already] = await tx

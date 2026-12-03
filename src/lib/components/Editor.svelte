@@ -5,6 +5,7 @@
 	import { Engine } from '#lib/bytebeat/engine.svelte.ts';
 	import { MODES, RATES, UNNAMED_MESSAGE, isUnnamed, type Mode } from '#lib/bytebeat/constants.ts';
 	import { player } from '#lib/bytebeat.svelte.ts';
+	import { track } from '#lib/track.svelte.ts';
 	import CodeArea from './CodeArea.svelte';
 	import EditorScope from './EditorScope.svelte';
 	import EditorTour from './EditorTour.svelte';
@@ -27,6 +28,7 @@
 		user
 	}: { project: Project | null; user: ComponentProps<typeof UserBadge>['user'] | null } = $props();
 	const loggedIn = $derived(!!user);
+	const clubGuest = $derived(!loggedIn && track.value === 'club');
 
 	const STARTER = `melody = [4, 5, 6, 8][t >> 12 & 3]\nbass = t >> 2 & t >> 7\n\nt * melody & 128 | bass & 63\n`;
 	const DRAFT_KEY = 'bytebeat:draft';
@@ -58,6 +60,7 @@
 	});
 
 	onMount(() => {
+		track.load();
 		const shared = page.url.searchParams.get('code');
 		if (!project && shared !== null) {
 			code = shared;
@@ -122,7 +125,7 @@
 	const snapshot = () => JSON.stringify({ title, code, mode, sampleRate: rate });
 
 	async function save() {
-		if (!loggedIn) {
+		if (!loggedIn && !clubGuest) {
 			try {
 				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, code, mode, rate }));
 				if (!id) dirty = false;
@@ -155,14 +158,14 @@
 			if (!res.ok) throw new Error(json.message ?? `failed (${res.status})`);
 			if (!canSave) {
 				id = json.id;
-				isOwner = true;
+				isOwner = loggedIn;
 				replaceState(`/editor/${json.id}`, {});
 				try {
 					localStorage.removeItem(DRAFT_KEY);
 				} catch {}
 			}
 			dirty = snapshot() !== body;
-			status = dirty ? null : 'saved';
+			status = dirty ? null : clubGuest ? 'saved! new link below' : 'saved';
 		} catch (err) {
 			status = err instanceof Error ? err.message : 'could not save';
 		} finally {
@@ -223,7 +226,7 @@
 		<div class="save">
 			{#if status}<span class="status" role="status">{status}</span>{/if}
 			<button class="btn" data-tour="save" onclick={save} disabled={saving}>
-				{#if !loggedIn}log in to save{:else if canSave && !dirty}saved{:else}save{/if}
+				{#if !loggedIn && !clubGuest}log in to save{:else if canSave && !dirty}saved{:else}save{/if}
 			</button>
 		</div>
 	</div>
@@ -437,3 +440,4 @@
 		}
 	}
 </style>
+ 

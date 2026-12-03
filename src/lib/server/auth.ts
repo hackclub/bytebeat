@@ -7,16 +7,19 @@ import {
 	HCAUTH_CLIENT_SECRET,
 	HCAUTH_REDIRECT_URI
 } from '$app/env/private';
+import { decrypt, encrypt } from './crypto.ts';
 import { db } from './db/index.ts';
 import { sessions, users, type User } from './db/schema.ts';
 
 const HC_AUTH = 'https://auth.hackclub.com';
-const SCOPE = 'openid email name profile verification_status slack_id';
+const SCOPE = 'openid email name profile verification_status slack_id birthdate address';
+const AUTH_TOKEN_COOKIE = 'hcauth_token';
 const SESSION_DAYS = 7;
 
 export const SESSION_COOKIE = 'session';
 export const STATE_COOKIE = 'oauth_state';
 export const NEXT_COOKIE = 'post_login_redirect';
+
 
 export function safeNext(raw: string | null | undefined): string {
 	if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
@@ -67,11 +70,75 @@ export type Identity = {
 	slack_id?: string;
 	verification_status?: string;
 	ysws_eligible?: boolean;
+	last_name?: string;
+	birthday?: string;
+	addresses?: AuthAddress[];
 };
+
+type AuthAddress = {
+	line_1?: string;
+	line_2?: string;
+	city?: string;
+	state?: string;
+	postal_code?: string;
+	country?: string;
+	primary?: boolean;
+};
+
+export type AuthDetails = {
+	firstName: string | null;
+	lastName: string | null;
+	birthday: string | null;
+	address: {
+		line1: string;
+		line2: string;
+		city: string;
+		state: string;
+		zip: string;
+		country: string;
+	} | null;
+};
+
+function isoDate(raw: string | undefined) {
+	if (!raw) return null;
+	if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+	const d = new Date(raw);
+	return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+export async function authDetails(cookies: Cookies): Promise<AuthDetails | null> {
+	const stored = cookies.get(AUTH_TOKEN_COOKIE);
+	if (!stored) return null;
+	let id: Identity | null;
+	try {
+		id = await fetchIdentity(decrypt(stored));
+	} catch {
+		return null;
+	}
+	if (!id) return null;
+	const a = id.addresses?.find((x) => x.primary) ?? id.addresses?.[0];
+	return {
+		firstName: id.first_name || null,
+		lastName: id.last_name || null,
+		birthday: isoDate(id.birthday),
+		address:
+			a?.line_1 && a.city && a.country
+				? {
+						line1: a.line_1,
+						line2: a.line_2 ?? '',
+						city: a.city,
+						state: a.state ?? '',
+						zip: a.postal_code ?? '',
+						country: a.country
+					}
+				: null
+	};
+}
 
 export async function fetchIdentity(accessToken: string): Promise<Identity | null> {
 	const res = await fetch(`${HC_AUTH}/api/v1/me`, {
-		headers: { Authorization: `Bearer ${accessToken}` }
+		headers: { Authorization: `Bearer ${accessToken}` },
+		signal: AbortSignal.timeout(8000)
 	});
 	if (!res.ok) return null;
 	const json = await res.json();
@@ -113,11 +180,15 @@ export async function upsertUser(identity: Identity): Promise<User> {
 	return user;
 }
 
-export async function createSession(cookies: Cookies, userId: number) {
+export async function createSession(cookies: Cookies, userId: number, authToken: string) {
 	const token = randomBytes(32).toString('hex');
 	const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
 	await db.insert(sessions).values({ token: hash(token), userId, expiresAt });
 	cookies.set(SESSION_COOKIE, token, { ...cookieOpts, expires: expiresAt });
+	try {
+		cookies.set(AUTH_TOKEN_COOKIE, encrypt(authToken), { ...cookieOpts, expires: expiresAt });
+	} catch {
+	}
 }
 
 export async function userFromSession(token: string | undefined): Promise<User | null> {
@@ -135,4 +206,5 @@ export async function destroySession(cookies: Cookies) {
 	const token = cookies.get(SESSION_COOKIE);
 	if (token) await db.delete(sessions).where(eq(sessions.token, hash(token)));
 	cookies.delete(SESSION_COOKIE, { path: '/' });
+	cookies.delete(AUTH_TOKEN_COOKIE, { path: '/' });
 }

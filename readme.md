@@ -13,4 +13,4 @@ check it out at [bytebeat.hackclub.com](https://bytebeat.hackclub.com).
 ## built with
 [sveltekit](https://svelte.dev/docs/kit), [svelte 5](https://svelte.dev), [drizzle](https://orm.drizzle.team) and [postgres](https://www.postgresql.org). 
 
-run by ck and jared.
+run by ck, david and jared.

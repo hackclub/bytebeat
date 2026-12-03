@@ -1,20 +1,23 @@
 <script lang="ts">
-	let {
-		links = [
-			{ href: '/', label: 'home' },
-			{ href: 'https://hackclub.com', label: 'hack club' },
-			{ href: 'https://hackclub.com/privacy-and-terms', label: 'privacy & terms' }
-		]
-	}: { links?: { href: string; label: string }[] } = $props();
+	let { links = [] }: { links?: { href: string; label: string }[] } = $props();
+
+	const commit = __COMMIT__;
 </script>
 
 <footer class="wrap">
-	<nav>
-		{#each links as l (l.href)}
-			<a href={l.href}>{l.label}</a>
-		{/each}
-	</nav>
+	{#if links.length}
+		<nav>
+			{#each links as l (l.href)}
+				<a href={l.href}>{l.label}</a>
+			{/each}
+		</nav>
+	{/if}
 	<span class="muted">made by Hack Clubbers for Hack Clubbers!</span>
+	{#if !links.length && commit}
+		<a href="https://github.com/hackclub/bytebeat/commit/{commit}" target="_blank" rel="noopener">
+			commit {commit.slice(0, 7)}
+		</a>
+	{/if}
 </footer>
 
 <style>

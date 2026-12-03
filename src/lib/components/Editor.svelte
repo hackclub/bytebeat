@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { Engine } from '#lib/bytebeat/engine.svelte.ts';
-	import { MODES, RATES, type Mode } from '#lib/bytebeat/constants.ts';
+	import { MODES, RATES, UNNAMED_MESSAGE, isUnnamed, type Mode } from '#lib/bytebeat/constants.ts';
 	import { player } from '#lib/bytebeat.svelte.ts';
 	import CodeArea from './CodeArea.svelte';
 	import EditorScope from './EditorScope.svelte';
 	import EditorTour from './EditorTour.svelte';
+	import Brand from './layout/Brand.svelte';
+	import UserBadge from './layout/UserBadge.svelte';
+	import type { ComponentProps } from 'svelte';
 
 	type Project = {
 		id: string;
@@ -19,7 +22,11 @@
 		isOwner: boolean;
 	};
 
-	let { project, loggedIn }: { project: Project | null; loggedIn: boolean } = $props();
+	let {
+		project,
+		user
+	}: { project: Project | null; user: ComponentProps<typeof UserBadge>['user'] | null } = $props();
+	const loggedIn = $derived(!!user);
 
 	const STARTER = `melody = [4, 5, 6, 8][t >> 12 & 3]\nbass = t >> 2 & t >> 7\n\nt * melody & 128 | bass & 63\n`;
 	const DRAFT_KEY = 'bytebeat:draft';
@@ -37,12 +44,18 @@
 	let saving = $state(false);
 	let copied = $state(false);
 
+	let titleInput = $state<HTMLInputElement>();
 	let tour = $state<ReturnType<typeof EditorTour>>();
 
 	const engine = new Engine();
 	const link = $derived(id ? `${page.url.origin}/editor/${id}` : null);
 	const seconds = $derived((engine.t / rate).toFixed(2));
 	const canSave = $derived(id !== null && isOwner);
+
+	beforeNavigate(({ type, cancel }) => {
+		if (!dirty) return;
+		if (type === 'leave' || !confirm('are you sure? make sure to save the project!')) cancel();
+	});
 
 	onMount(() => {
 		const shared = page.url.searchParams.get('code');
@@ -70,14 +83,7 @@
 		}
 		engine.setCode(code, mode, rate);
 
-		const warn = (e: BeforeUnloadEvent) => {
-			if (dirty && canSave) e.preventDefault();
-		};
-		addEventListener('beforeunload', warn);
-		return () => {
-			removeEventListener('beforeunload', warn);
-			engine.destroy();
-		};
+		return () => engine.destroy();
 	});
 
 	let timer: ReturnType<typeof setTimeout>;
@@ -109,21 +115,30 @@
 			playPause();
 		} else if (mod && e.key.toLowerCase() === 's') {
 			e.preventDefault();
-			exportOrSave();
+			save();
 		}
 	}
 
-	async function exportOrSave() {
+	const snapshot = () => JSON.stringify({ title, code, mode, sampleRate: rate });
+
+	async function save() {
 		if (!loggedIn) {
 			try {
 				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, code, mode, rate }));
+				if (!id) dirty = false;
 			} catch {}
 			location.href = `/auth/login?next=${encodeURIComponent(page.url.pathname)}`;
 			return;
 		}
+		if (isUnnamed(title)) {
+			status = UNNAMED_MESSAGE;
+			titleInput?.focus();
+			titleInput?.select();
+			return;
+		}
 		saving = true;
 		status = null;
-		const body = JSON.stringify({ title, code, mode, sampleRate: rate });
+		const body = snapshot();
 		try {
 			const res = canSave
 				? await fetch(`/api/projects/${id}`, {
@@ -146,8 +161,8 @@
 					localStorage.removeItem(DRAFT_KEY);
 				} catch {}
 			}
-			dirty = false;
-			status = 'saved';
+			dirty = snapshot() !== body;
+			status = dirty ? null : 'saved';
 		} catch (err) {
 			status = err instanceof Error ? err.message : 'could not save';
 		} finally {
@@ -167,11 +182,12 @@
 
 <div class="editor">
 	<header class="bar">
-		<a href="/" class="flag"><img src="/flag-8bit.svg" alt="Hack Club" width="96" height="34" /></a>
-		<input class="title" data-tour="title" bind:value={title} oninput={changed} maxlength="80" aria-label="title" />
+		<Brand />
+		<input class="title" bind:this={titleInput} data-tour="title" bind:value={title} oninput={changed} maxlength="80" aria-label="title" />
 		{#if project && !isOwner}
-			<span class="by">by {project.author}. export to save your own copy.</span>
+			<span class="by">by {project.author}. save to make your own copy.</span>
 		{/if}
+		{#if user}<UserBadge {user} size={32} />{/if}
 	</header>
 
 	<div class="toolbar">
@@ -206,8 +222,8 @@
 
 		<div class="save">
 			{#if status}<span class="status" role="status">{status}</span>{/if}
-			<button class="btn" data-tour="save" onclick={exportOrSave} disabled={saving}>
-				{#if !loggedIn}log in to export{:else if canSave}{dirty ? 'save' : 'saved'}{:else}export{/if}
+			<button class="btn" data-tour="save" onclick={save} disabled={saving}>
+				{#if !loggedIn}log in to save{:else if canSave && !dirty}saved{:else}save{/if}
 			</button>
 		</div>
 	</div>
@@ -234,9 +250,16 @@
 				{/if}
 			</div>make sure to lower your sound! this is REALLY loud.
 			<p class="help">
-				learn how to use this in the <a href="/guide">guide</a>, or
+				need a refresher?
 				<button class="link-btn" onclick={() => tour?.start()}>restart the tutorial</button>.
 			</p>
+			<!-- new tabs, so the song stays open -->
+			<nav class="pages" aria-label="bytebeat pages">
+				<a href="/guide" target="_blank" class="btn ghost">guide</a>
+				<a href="/info" target="_blank" class="btn ghost">extra info</a>
+				<a href="/requirements" target="_blank" class="btn ghost">requirements</a>
+				<a href="/submit" target="_blank" class="btn">submit</a>
+			</nav>
 		</aside>
 	</div>
 </div>
@@ -253,14 +276,8 @@
 		display: flex;
 		align-items: center;
 		gap: 1rem;
-		flex-wrap: wrap;
 		padding: 1rem 0;
 		border-bottom: 2px solid var(--line);
-	}
-	.flag img {
-		width: 144px;
-		height: auto;
-		display: block;
 	}
 	.title {
 		flex: 1;
@@ -388,7 +405,30 @@
 		color: var(--muted);
 	}
 
+	.pages {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.8rem;
+	}
+	.pages .btn {
+		flex: 1;
+		display: grid;
+		place-items: center;
+	}
+
 	@media (max-width: 800px) {
+		.bar {
+			flex-wrap: wrap;
+			justify-content: space-between;
+		}
+		.title {
+			order: 1;
+			flex-basis: 100%;
+		}
+		.by {
+			order: 2;
+		}
 		.main {
 			grid-template-columns: 1fr;
 		}

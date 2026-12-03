@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { GuidePlayer } from '#lib/bytebeat/guide.svelte.ts';
 	import Example from '#lib/components/Example.svelte';
 	import VolumeNotice from '#lib/components/VolumeNotice.svelte';
@@ -8,11 +8,19 @@
 	import TrackPicker from '#lib/components/TrackPicker.svelte';
 	import { track } from '#lib/track.svelte.ts';
 
+	let { data } = $props();
+
 	const gp = new GuidePlayer();
 	onDestroy(() => gp.destroy());
 
+	const locked = $derived(track.value === 'individual' && !data.user);
+
 	let current = $state<string | null>(null);
-	onMount(() => {
+	$effect(() => {
+		if (locked) {
+			gp.engine.pause();
+			return;
+		}
 		const els = sections
 			.map(([id]) => document.getElementById(id))
 			.filter((el): el is HTMLElement => el !== null);
@@ -82,6 +90,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 </SiteHeader>
 
 <div class="wrap layout">
+{#if !locked}
 <nav class="side" aria-label="sections">
 	<ol class="toc">
 		{#each sections as [id, label], i (id)}
@@ -94,6 +103,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 		{/each}
 	</ol>
 </nav>
+{/if}
 
 <main>
 	<section class="intro">
@@ -119,20 +129,38 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 		<TrackPicker question="are you doing this on your own or with your club?" />
 		{#if track.value === 'individual'}
 			<p class="callout">
-				since you're doing this on your own, you have to record your time with
-				<a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a>. start a
-				recording before you open the editor, and keep it running while you work on your song.
+				since you're doing this on your own, you'll have to log in on the top right with hack club
+				auth. then, make sure to use
+				<a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse.hackclub.com</a> to
+				record the time you spent using this guide to make a project!
+			</p>
+			{#if locked}
+				<p class="callout" role="status">
+					hey, you haven't logged in! <a href="/auth/login?next=/guide">log in</a> to see the guide.
+				</p>
+			{:else}
+				<p class="callout">
+					make sure you're recording with lapse, and make sure you have the
+					<a href="/editor" target="_blank">editor</a> open!
+				</p>
+			{/if}
+		{:else if track.value === 'club'}
+			<p class="callout">
+				make sure you have the <a href="/editor" target="_blank">editor</a> open!
 			</p>
 		{/if}
-		<Example
-			{gp}
-			id="preview"
-			code={p.combine}
-			hideCode
-			title="here's what your song might sound like:"
-		/>
-
+		{#if !locked}
+			<Example
+				{gp}
+				id="preview"
+				code={p.combine}
+				hideCode
+				title="here's what your song might sound like:"
+			/>
+		{/if}
 	</section>
+
+	{#if !locked}
 
 	<section id="sound">
 		<h2><span>01</span> sound</h2>
@@ -228,7 +256,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 			change your project to a quiet square wave. 6 × 31.25 = 187.5 hz, which will be the lowest
 			note of your melody.
 		</p>
-		<Example {gp} id="p-pitch" code={p.pitch} project="step 2" />
+		<Example {gp} id="p-pitch" code={p.pitch} project="step 2" tools={false} />
 	</section>
 
 	<section id="rhythm">
@@ -363,10 +391,9 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 	<section id="share">
 		<h2><span>07</span> save and share</h2>
 		<p>
-			in the editor, press export (or <kbd>ctrl</kbd>+<kbd>s</kbd>). you need to be logged in.
-			you'll get a link to your song that anyone can open. on your own link the button says save,
-			and saving updates the same link. if you open someone else's link, export makes your own
-			copy.
+			in the editor, press save (or <kbd>ctrl</kbd>+<kbd>s</kbd>). you need to be logged in, and
+			your song is saved to your account. you'll get a link to it that anyone can open, and saving
+			again updates the same link. if you open someone else's link, saving makes your own copy.
 		</p>
 		<h3>if something sounds wrong</h3>
 		<ul class="plain">
@@ -397,7 +424,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 
 	<section id="submit">
 		<h2><span>08</span> submit</h2>
-		<p>finished your song and exported it? you're ready to submit!</p>
+		<p>finished your song and saved it? you're ready to submit!</p>
 		{#if track.value === 'individual'}
 			<p class="callout">
 				make sure your <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a>
@@ -406,6 +433,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 		{/if}
 		<p><a href="/submit" class="btn">ready to submit? click here</a></p>
 	</section>
+	{/if}
 </main>
 </div>
 
@@ -430,6 +458,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 		padding-top: 3rem;
 	}
 	main {
+		grid-column: 2;
 		min-width: 0;
 	}
 	section {

@@ -9,5 +9,5 @@
 	<title>editor · bytebeat</title>
 </svelte:head>
 
-<Editor project={null} loggedIn={data.loggedIn} />
+<Editor project={null} user={data.user} />
 <VolumeNotice />

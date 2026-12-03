@@ -5,8 +5,7 @@ export const load = ({ locals }) => {
 			username: u.username,
 			firstName: u.firstName,
 			avatar: u.avatar,
-			verificationStatus: u.verificationStatus,
-			hackatimeLinked: !!u.hackatimeToken
+			verificationStatus: u.verificationStatus
 		}
 	};
 };

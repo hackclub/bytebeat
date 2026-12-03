@@ -39,5 +39,19 @@ export const projects = pgTable('projects', {
 	updatedAt: timestamp('updated_at').notNull().defaultNow()
 });
 
+export const submissions = pgTable('submissions', {
+	id: serial('id').primaryKey(),
+	userId: integer('user_id')
+		.notNull()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	projectId: text('project_id')
+		.notNull()
+		.references(() => projects.id, { onDelete: 'cascade' }),
+	lapseUrl: text('lapse_url').notNull(),
+	description: text('description').notNull().default(''),
+	status: text('status').notNull().default('pending'),
+	createdAt: timestamp('created_at').notNull().defaultNow()
+});
+
 export type User = typeof users.$inferSelect;
 export type Project = typeof projects.$inferSelect;

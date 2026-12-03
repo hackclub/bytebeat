@@ -14,5 +14,8 @@ export const variables = defineEnvVars({
 	HACKATIME_REDIRECT_URI: {
 		schema: (v) => v || 'http://localhost:8008/auth/hackatime/callback'
 	},
-	TOKEN_ENCRYPTION_KEY: { schema: optional }
+	TOKEN_ENCRYPTION_KEY: { schema: optional },
+	AIRTABLE_TOKEN: { schema: optional },
+	AIRTABLE_BASE_ID: { schema: optional },
+	AIRTABLE_TABLE: { schema: (v) => v || 'YSWS Project Submission' }
 });

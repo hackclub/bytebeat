@@ -1,12 +1,12 @@
 import { redirect } from '@sveltejs/kit';
-import { hackatimeSeconds } from '#lib/server/hackatime.ts';
+import { listProjects } from '#lib/server/projects.ts';
 
 export const load = async ({ locals }) => {
 	const u = locals.user;
-	if (!u) redirect(302, '/auth/login?next=/account');
+	if (!u) redirect(302, '/auth/login?next=/profile');
 
-	const seconds = u.hackatimeToken ? await hackatimeSeconds(u) : null;
 	return {
+		projects: await listProjects(u.id),
 		account: {
 			username: u.username,
 			firstName: u.firstName,
@@ -15,8 +15,7 @@ export const load = async ({ locals }) => {
 			slackId: u.slackId,
 			verificationStatus: u.verificationStatus,
 			joined: u.createdAt.toISOString(),
-			hackatimeLinked: !!u.hackatimeToken,
-			hackatimeHours: seconds === null ? null : Math.round((seconds / 3600) * 10) / 10
+			hackatimeLinked: !!u.hackatimeToken
 		}
 	};
 };

@@ -12,6 +12,8 @@ declare global {
 		// interface PageState {}
 		// interface Platform {}
 	}
+
+	const __COMMIT__: string;
 }
 
 export {};

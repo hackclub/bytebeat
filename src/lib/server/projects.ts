@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { error } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
-import { MODES, RATES } from '#lib/bytebeat/constants.ts';
+import { desc, eq } from 'drizzle-orm';
+import { MODES, RATES, UNNAMED_MESSAGE, isUnnamed } from '#lib/bytebeat/constants.ts';
 import { db } from './db/index.ts';
 import { projects, users } from './db/schema.ts';
 
@@ -20,10 +20,11 @@ export type ProjectInput = { title: string; code: string; mode: string; sampleRa
 
 export function validateProject(body: unknown): ProjectInput {
 	const b = (body ?? {}) as Record<string, unknown>;
-	const title = String(b.title ?? '').trim().slice(0, MAX_TITLE) || 'untitled';
+	const title = String(b.title ?? '').trim().slice(0, MAX_TITLE);
 	const code = String(b.code ?? '');
 	const mode = String(b.mode ?? '');
 	const sampleRate = Number(b.sampleRate);
+	if (isUnnamed(title)) error(400, UNNAMED_MESSAGE);
 	if (!code.trim()) error(400, 'code is empty');
 	if (code.length > MAX_CODE) error(400, `code is longer than ${MAX_CODE} characters`);
 	if (!(MODES as readonly string[]).includes(mode)) error(400, 'unknown mode');
@@ -49,6 +50,14 @@ export async function getProject(id: string) {
 		.where(eq(projects.id, id))
 		.limit(1);
 	return row ?? null;
+}
+
+export function listProjects(userId: number) {
+	return db
+		.select({ id: projects.id, title: projects.title, updatedAt: projects.updatedAt })
+		.from(projects)
+		.where(eq(projects.userId, userId))
+		.orderBy(desc(projects.updatedAt));
 }
 
 export async function createProject(userId: number, input: ProjectInput) {

@@ -11,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<title>account · bytebeat</title>
+	<title>profile · bytebeat</title>
 </svelte:head>
 
 <SiteHeader>
@@ -41,6 +41,22 @@
 	{/if}
 
 	<section>
+		<h2>saved projects</h2>
+		{#if data.projects.length}
+			<ul class="projects">
+				{#each data.projects as p (p.id)}
+					<li>
+						<a href="/editor/{p.id}">{p.title}</a>
+						<span class="muted">saved {p.updatedAt.toLocaleDateString()}</span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>nothing saved yet. <a href="/editor">make a song in the editor</a> and press save.</p>
+		{/if}
+	</section>
+
+	<section>
 		<h2>details</h2>
 		<dl>
 			<dt>email</dt>
@@ -58,9 +74,7 @@
 	<section>
 		<h2>hackatime</h2>
 		{#if a.hackatimeLinked}
-			<p>
-				linked{#if a.hackatimeHours !== null}: {a.hackatimeHours}h in the last 7 days{/if}.
-			</p>
+			<p>linked.</p>
 			<form method="POST" action="/auth/hackatime/disconnect">
 				<button class="btn ghost">disconnect</button>
 			</form>
@@ -131,6 +145,23 @@
 		padding: 0.6rem 0.9rem;
 		border-left: 2px solid var(--orange);
 		background: var(--navy-2);
+	}
+
+	.projects {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.projects li {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.3rem 1rem;
+		flex-wrap: wrap;
+		padding: 0.7rem 0;
+		border-bottom: 2px solid var(--line);
+	}
+	.projects a {
+		overflow-wrap: anywhere;
 	}
 
 	dl {

@@ -8,7 +8,8 @@
 		code: initial,
 		project = null,
 		hideCode = false,
-		title = null
+		title = null,
+		tools = true
 	}: {
 		gp: GuidePlayer;
 		id: string;
@@ -16,6 +17,7 @@
 		project?: string | null;
 		hideCode?: boolean;
 		title?: string | null;
+		tools?: boolean;
 	} = $props();
 
 	let code = $state(initial);
@@ -63,7 +65,7 @@
 		{#if title}<p class="title">{title}</p>{/if}
 		<button class="btn" onclick={() => gp.toggle(id, code)}>{playing ? '❚❚ pause' : '▶ play'}</button>
 		{#if code !== initial}<button class="btn ghost" onclick={reset}>reset</button>{/if}
-		{#if project}
+		{#if project && tools}
 			<button class="btn ghost" onclick={copy}>{copied ? 'copied' : 'copy'}</button>
 			<a class="btn ghost" {href} target="_blank" rel="noopener">open in editor</a>
 		{/if}

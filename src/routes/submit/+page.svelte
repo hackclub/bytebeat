@@ -23,17 +23,18 @@
 			<p>
 				club tracks are submitted by your club leader. go to
 				<a href="https://clubs.hackclub.com" target="_blank" rel="noopener">clubs.hackclub.com</a>,
-				find your club, and send your export link to your club leader so they can submit it.
+				find your club, and send your song link to your club leader so they can submit it.
 			</p>
 		</section>
 	{:else if track.value === 'individual'}
 		<section>
 			<h2>submitting on your own</h2>
 			<p>
-				individual submissions aren't open yet. keep your export link and your
-				<a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a> recording
-				safe, you'll need both.
+				you'll need your saved track and your
+				<a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a> recording.
+				we'll ask you to log in with hack club and connect hackatime first.
 			</p>
+			<a href="/submit/individual" class="btn">submit</a>
 		</section>
 	{/if}
 </main>

@@ -10,6 +10,6 @@
 </svelte:head>
 
 {#key data.project.id}
-	<Editor project={data.project} loggedIn={data.loggedIn} />
+	<Editor project={data.project} user={data.user} />
 {/key}
 <VolumeNotice />

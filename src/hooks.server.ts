@@ -47,5 +47,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 			console.error('could not load session:', err);
 		}
 	}
-	return resolve(event);
+	const response = await resolve(event);
+	const h = response.headers;
+	h.set('x-content-type-options', 'nosniff');
+	h.set('referrer-policy', 'strict-origin-when-cross-origin');
+	h.set('x-frame-options', 'DENY');
+	if (!h.has('content-security-policy')) h.set('content-security-policy', "frame-ancestors 'none'");
+	h.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+	if (/^\/(review|submit|profile)(\/|$)/.test(event.url.pathname))
+		h.set('cache-control', 'private, no-store');
+	return response;
 };

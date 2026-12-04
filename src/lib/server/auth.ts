@@ -30,7 +30,7 @@ export const isReviewer = (user: User | null) =>
 	!!user?.email && reviewers.includes(user.email.toLowerCase());
 
 export function safeNext(raw: string | null | undefined): string {
-	if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+	if (!raw || !/^\/(?![/\\])[\x21-\x7e]*$/.test(raw) || raw.includes('\\')) return '/';
 	return raw;
 }
 
@@ -161,7 +161,7 @@ async function slackProfile(slackId: string) {
 		if (!res.ok) return null;
 		const j = await res.json();
 		return {
-			username: (j.displayName || j.realName || null) as string | null,
+			username: (j.displayName || null) as string | null,
 			avatar: (j.imageUrl || null) as string | null
 		};
 	} catch {
@@ -177,12 +177,12 @@ export async function upsertUser(identity: Identity): Promise<User> {
 		slackId: identity.slack_id ?? null,
 		verificationStatus: identity.verification_status ?? null,
 		yswsEligible: identity.ysws_eligible ?? null,
-		...(profile?.username && { username: profile.username }),
+		username: profile?.username ?? identity.first_name ?? null,
 		...(profile?.avatar && { avatar: profile.avatar })
 	};
 	const [user] = await db
 		.insert(users)
-		.values({ sub: identity.id, username: identity.first_name ?? null, ...fields })
+		.values({ sub: identity.id, ...fields })
 		.onConflictDoUpdate({ target: users.sub, set: { ...fields, updatedAt: new Date() } })
 		.returning();
 	return user;

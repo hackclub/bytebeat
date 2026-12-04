@@ -24,7 +24,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			adapter: adapter()
+			adapter: adapter(),
+			csrf: { trustedOrigins: ['https://bytebeat.hackclub.com'] }
 		})
 	]
 });

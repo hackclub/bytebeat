@@ -13,7 +13,7 @@ import { db } from './db/index.ts';
 import { sessions, users, type User } from './db/schema.ts';
 
 const HC_AUTH = 'https://auth.hackclub.com';
-const SCOPE = 'openid email name profile verification_status slack_id birthdate address';
+const SCOPE = 'openid email name profile verification_status slack_id address';
 const AUTH_TOKEN_COOKIE = 'hcauth_token';
 const SESSION_DAYS = 7;
 

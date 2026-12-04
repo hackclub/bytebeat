@@ -26,7 +26,6 @@ const FIELDS = {
 	firstName: 'enter your first name.',
 	lastName: 'enter your last name.',
 	birthday: 'enter your birthday.',
-	githubUsername: null,
 	address1: 'enter your street address.',
 	address2: null,
 	city: 'enter your city.',
@@ -41,13 +40,20 @@ type Field = keyof typeof FIELDS;
 
 const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 const BONUSES = ['plot twist', 'tiny tune', 'smooth operator'];
+const MAX_AGE = 18;
+const TOO_OLD = "hey, you're out of hack club and can't submit. it's for people 18 and under.";
+
+function ageOn(birthday: string, today = new Date()) {
+	const [y, m, d] = birthday.split('-').map(Number);
+	const had = today.getMonth() + 1 > m || (today.getMonth() + 1 === m && today.getDate() >= d);
+	return today.getFullYear() - y - (had ? 0 : 1);
+}
 const AIRTABLE = {
 	description: 'Description',
 	features: 'Justification - Specific Technical Features',
 	firstName: 'First Name',
 	lastName: 'Last Name',
 	birthday: 'Birthday',
-	githubUsername: 'GitHub Username',
 	address1: 'Address (Line 1)',
 	address2: 'Address (Line 2)',
 	city: 'City',
@@ -167,6 +173,9 @@ export const actions = {
 		for (const k of FIELD_NAMES)
 			if (FIELDS[k] && !values[k] && !(k in known)) return invalid(FIELDS[k]);
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(values.birthday)) return invalid('enter your birthday.');
+		const age = ageOn(values.birthday);
+		if (age > MAX_AGE) return invalid(TOO_OLD, 403);
+		if (age < 0) return invalid('that birthday is in the future. check it and try again.');
 
 		const lapseLinks = [...new Set(values.lapseLinks.split(/[\s,]+/).filter(Boolean))];
 		if (!lapseLinks.length) return invalid(FIELDS.lapseLinks);

@@ -126,7 +126,7 @@
 					{/each}
 				</select>
 			</label>
-			{@render area('description', 'what is your project about?', 'describe how it fits the requirements!')}
+			{@render area('description', 'what is your project about?', 'describe how it fits the requirements! write at least 2-3 sentences.')}
 			{@render area('features', 'your 2-3 unique features')}
 			<label>
 				<span>screenshot</span>
@@ -177,7 +177,6 @@
 			{/if}
 			<div class="row">
 				{#if !data.known.birthday}{@render text('birthday', 'birthday', 'bday', { type: 'date' })}{/if}
-				{@render text('githubUsername', 'github username (optional)', 'off', { optional: true })}
 			</div>
 			{#if !data.known.address}
 				{@render text('address1', 'address line 1', 'address-line1')}

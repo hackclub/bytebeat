@@ -3,7 +3,15 @@
 	import { page } from '$app/state';
 	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { Engine } from '#lib/bytebeat/engine.svelte.ts';
-	import { MODES, RATES, UNNAMED_MESSAGE, isUnnamed, type Mode } from '#lib/bytebeat/constants.ts';
+	import {
+		MIN_DESCRIPTION,
+		MODES,
+		RATES,
+		SHORT_DESCRIPTION_MESSAGE,
+		UNNAMED_MESSAGE,
+		isUnnamed,
+		type Mode
+	} from '#lib/bytebeat/constants.ts';
 	import { player } from '#lib/bytebeat.svelte.ts';
 	import { track } from '#lib/track.svelte.ts';
 	import CodeArea from './CodeArea.svelte';
@@ -49,6 +57,8 @@
 	let copied = $state(false);
 
 	let titleInput = $state<HTMLInputElement>();
+	let aboutInput = $state<HTMLTextAreaElement>();
+	const aboutLength = $derived(description.trim().length);
 	let tour = $state<ReturnType<typeof EditorTour>>();
 
 	const engine = new Engine();
@@ -140,6 +150,11 @@
 			status = UNNAMED_MESSAGE;
 			titleInput?.focus();
 			titleInput?.select();
+			return;
+		}
+		if (description.trim().length < MIN_DESCRIPTION) {
+			status = SHORT_DESCRIPTION_MESSAGE;
+			aboutInput?.focus();
 			return;
 		}
 		saving = true;
@@ -246,8 +261,16 @@
 		<div class="left" data-tour="code">
 			<CodeArea bind:value={code} oninput={changed} onkeydown={onKey} />
 			<label class="about">
-				<span>what's your song about?</span>
+				<span>
+					what's your song about?
+					<small class:short={aboutLength < MIN_DESCRIPTION}>
+						{aboutLength < MIN_DESCRIPTION
+							? `${aboutLength}/${MIN_DESCRIPTION} characters, needed to save`
+							: `${aboutLength} characters ✓`}
+					</small>
+				</span>
 				<textarea
+					bind:this={aboutInput}
 					bind:value={description}
 					oninput={changed}
 					rows="3"
@@ -398,6 +421,18 @@
 	}
 	.about span {
 		font-size: 0.9rem;
+		color: var(--muted);
+	}
+	.about span {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	.about small {
+		color: #3fb950;
+	}
+	.about small.short {
 		color: var(--muted);
 	}
 	.about textarea {

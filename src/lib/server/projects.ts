@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { desc, eq } from 'drizzle-orm';
-import { MODES, RATES, UNNAMED_MESSAGE, isUnnamed } from '#lib/bytebeat/constants.ts';
+import {
+	MIN_DESCRIPTION,
+	MODES,
+	RATES,
+	SHORT_DESCRIPTION_MESSAGE,
+	UNNAMED_MESSAGE,
+	isUnnamed
+} from '#lib/bytebeat/constants.ts';
 import { db } from './db/index.ts';
 import { projects, users } from './db/schema.ts';
 
@@ -33,6 +40,7 @@ export function validateProject(body: unknown): ProjectInput {
 	const mode = String(b.mode ?? '');
 	const sampleRate = Number(b.sampleRate);
 	if (isUnnamed(title)) error(400, UNNAMED_MESSAGE);
+	if (description.length < MIN_DESCRIPTION) error(400, SHORT_DESCRIPTION_MESSAGE);
 	if (!code.trim()) error(400, 'code is empty');
 	if (code.length > MAX_CODE) error(400, `code is longer than ${MAX_CODE} characters`);
 	if (!(MODES as readonly string[]).includes(mode)) error(400, 'unknown mode');

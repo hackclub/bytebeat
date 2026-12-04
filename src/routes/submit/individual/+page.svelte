@@ -77,7 +77,7 @@
 		<p class="notice">
 			you've submitted! we'll review it and get back to you. each person can submit once, so if you
 			need to change something, ask us in the
-			<a href="https://hackclub.com/slack" target="_blank" rel="noopener">hack club slack</a>.
+			<a href="https://hackclub.enterprise.slack.com/archives/C0CPN3ETGS2" target="_blank" rel="noopener">#bytebeat-help</a> on slack.
 		</p>
 	{:else if data.projects.length === 0}
 		<p>

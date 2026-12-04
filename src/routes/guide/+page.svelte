@@ -119,7 +119,7 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 			this guide will explain how bytebeat works one concept at a time, and walk you through
 			making a short song with drums, a melody and chords! this guide should
 			only take about an hour. if you don't understand anything, try searching it up,
-			or ask someone in the <a href="https://hackclub.com/slack" target="_blank">Hack Club Slack</a> for help.
+			or ask someone in the <a href="https://hackclub.enterprise.slack.com/archives/C0CPN3ETGS2" target="_blank" rel="noopener">#bytebeat-help</a> on Slack for help.
 		</p>
 		<p>
 			you'll be able to play and edit every example in the guide! these orange boxes are small

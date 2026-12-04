@@ -169,7 +169,7 @@
 		<details>
 			<summary>i have another question!</summary>
 			<p>
-				ask us in the <a href="https://hackclub.com/slack" target="_blank" rel="noopener">hack club slack</a>!
+				ask us in the <a href="https://hackclub.enterprise.slack.com/archives/C0CPN3ETGS2" target="_blank" rel="noopener">#bytebeat-help</a> on slack!
 			</p>
 		</details>
 	</section>

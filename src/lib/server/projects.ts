@@ -8,6 +8,7 @@ import { projects, users } from './db/schema.ts';
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const MAX_CODE = 20_000;
 const MAX_TITLE = 80;
+export const MAX_DESCRIPTION = 1000;
 
 export function newProjectId(length = 10) {
 	const bytes = randomBytes(length);
@@ -16,11 +17,18 @@ export function newProjectId(length = 10) {
 	return id;
 }
 
-export type ProjectInput = { title: string; code: string; mode: string; sampleRate: number };
+export type ProjectInput = {
+	title: string;
+	description: string;
+	code: string;
+	mode: string;
+	sampleRate: number;
+};
 
 export function validateProject(body: unknown): ProjectInput {
 	const b = (body ?? {}) as Record<string, unknown>;
 	const title = String(b.title ?? '').trim().slice(0, MAX_TITLE);
+	const description = String(b.description ?? '').trim().slice(0, MAX_DESCRIPTION);
 	const code = String(b.code ?? '');
 	const mode = String(b.mode ?? '');
 	const sampleRate = Number(b.sampleRate);
@@ -29,7 +37,7 @@ export function validateProject(body: unknown): ProjectInput {
 	if (code.length > MAX_CODE) error(400, `code is longer than ${MAX_CODE} characters`);
 	if (!(MODES as readonly string[]).includes(mode)) error(400, 'unknown mode');
 	if (!(RATES as readonly number[]).includes(sampleRate)) error(400, 'unsupported sample rate');
-	return { title, code, mode, sampleRate };
+	return { title, description, code, mode, sampleRate };
 }
 
 export async function getProject(id: string) {
@@ -38,6 +46,7 @@ export async function getProject(id: string) {
 			id: projects.id,
 			userId: projects.userId,
 			title: projects.title,
+			description: projects.description,
 			code: projects.code,
 			mode: projects.mode,
 			sampleRate: projects.sampleRate,

@@ -1,7 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
 import { authDetails, type AuthDetails } from '#lib/server/auth.ts';
-import { airtableReady, createRecord, inAirtable, uploadAttachment } from '#lib/server/airtable.ts';
+import {
+	airtableReady,
+	inAirtable,
+	recordFor,
+	upsertRecord,
+	uploadAttachment
+} from '#lib/server/airtable.ts';
+import { dm, messages } from '#lib/server/slack.ts';
+import { checkLapses, formatTime, isLapseLink, neededSeconds } from '#lib/server/lapse.ts';
 import { db } from '#lib/server/db/index.ts';
 import { projects, submissions, users } from '#lib/server/db/schema.ts';
 import { listProjects } from '#lib/server/projects.ts';
@@ -33,6 +41,47 @@ type Field = keyof typeof FIELDS;
 
 const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 const BONUSES = ['plot twist', 'tiny tune', 'smooth operator'];
+const AIRTABLE = {
+	description: 'Description',
+	features: 'Justification - Specific Technical Features',
+	firstName: 'First Name',
+	lastName: 'Last Name',
+	birthday: 'Birthday',
+	githubUsername: 'GitHub Username',
+	address1: 'Address (Line 1)',
+	address2: 'Address (Line 2)',
+	city: 'City',
+	state: 'State / Province',
+	zip: 'ZIP / Postal Code',
+	country: 'Country',
+	heardFrom: 'How did you hear about this?',
+	doingWell: 'What are we doing well?',
+	improve: 'How can we improve?'
+} as const satisfies Partial<Record<Field, string>>;
+const LAPSE_COLUMN = 'Justification - Lapse Links, comma-separated';
+const NOTES_COLUMN = 'Justification - Additional Justification';
+
+const canRedo = (statuses: string[]) =>
+	statuses.length > 0 && statuses.every((s) => s === 'changes');
+
+async function previousAnswers(hackatimeId: number) {
+	const f = await recordFor(hackatimeId).catch((err) => {
+		console.error('could not load previous answers:', err);
+		return null;
+	});
+	if (!f) return null;
+	const text = (k: string) => (typeof f[k] === 'string' ? (f[k] as string) : '');
+	const values: Partial<Record<Field, string>> = Object.fromEntries(
+		Object.entries(AIRTABLE).map(([k, col]) => [k, text(col)])
+	);
+	values.lapseLinks = text(LAPSE_COLUMN);
+	values.projectId = text('Code URL').split('/editor/')[1] ?? '';
+	const bonus = (text(NOTES_COLUMN).match(/^Bonuses: (.+)$/m)?.[1] ?? '')
+		.split(',')
+		.map((b) => b.trim())
+		.filter((b) => BONUSES.includes(b));
+	return { values, bonus };
+}
 
 function fromAuth(d: AuthDetails | null): Partial<Record<Field, string>> {
 	if (!d) return {};
@@ -48,16 +97,6 @@ function fromAuth(d: AuthDetails | null): Partial<Record<Field, string>> {
 			country: d.address.country
 		})
 	};
-}
-
-function isLapseLink(s: string) {
-	if (!URL.canParse(s)) return false;
-	const u = new URL(s);
-	return (
-		u.protocol === 'https:' &&
-		u.hostname === 'lapse.hackclub.com' &&
-		/^\/timelapse\/[\w-]+\/?$/.test(u.pathname)
-	);
 }
 
 export const load = async ({ locals, cookies }) => {
@@ -82,8 +121,11 @@ export const load = async ({ locals, cookies }) => {
 		authDetails(cookies)
 	]);
 	const known = fromAuth(details);
+	const redo = canRedo(sent.map((s) => s.status));
 
 	return {
+		redo,
+		previous: redo && user.hackatimeUserId ? await previousAnswers(user.hackatimeUserId) : null,
 		projects: mine,
 		submissions: sent,
 		bonuses: BONUSES,
@@ -133,11 +175,46 @@ export const actions = {
 			return invalid(
 				`"${notLapse.slice(0, 100)}" isn't a lapse timelapse link. they look like https://lapse.hackclub.com/timelapse/...`
 			);
+		if (lapseLinks.length > 20) return invalid("that's a lot of timelapses! send 20 or fewer.");
 
-		if (!(screenshot instanceof File) || screenshot.size === 0)
+		const lapse = await checkLapses(lapseLinks, { slackId: user.slackId, hackatimeId });
+		if (lapse.reached) {
+			const missing = lapse.lapses.find((l) => !l.found);
+			if (missing)
+				return invalid(
+					`couldn't find ${missing.link} on lapse. check the link, and make sure the timelapse is published.`
+				);
+			const notMine = lapse.lapses.find((l) => l.mine === false);
+			if (notMine)
+				return invalid(
+					`${notMine.link} was recorded by someone else (@${notMine.owner?.handle}). only send your own timelapses.`
+				);
+			const processing = lapse.lapses.find((l) => l.processing);
+			if (processing)
+				return invalid(
+					`${processing.link} is still processing on lapse. wait a few minutes, then submit again.`
+				);
+			const needed = neededSeconds(bonus.length);
+			if (lapse.seconds < needed)
+				return invalid(
+					`your timelapses add up to ${formatTime(lapse.seconds)}, but you need at least ${formatTime(needed)}` +
+						(bonus.length
+							? ` (1 hour for your song, plus 1 hour for each bonus you picked).`
+							: '. record some more with lapse, then add the new link.')
+				);
+		}
+
+		const statuses = await db
+			.select({ status: submissions.status })
+			.from(submissions)
+			.where(eq(submissions.userId, user.id));
+		const newShot = screenshot instanceof File && screenshot.size > 0 ? screenshot : null;
+		if (!newShot && !canRedo(statuses.map((s) => s.status)))
 			return invalid('add a screenshot of your project.');
-		if (!screenshot.type.startsWith('image/')) return invalid('the screenshot must be an image.');
-		if (screenshot.size > MAX_SCREENSHOT) return invalid('the screenshot must be under 5 MB.');
+		if (newShot && !newShot.type.startsWith('image/'))
+			return invalid('the screenshot must be an image.');
+		if (newShot && newShot.size > MAX_SCREENSHOT)
+			return invalid('the screenshot must be under 5 MB.');
 
 		const [track] = await db
 			.select({ id: projects.id, title: projects.title })
@@ -147,16 +224,17 @@ export const actions = {
 		if (!track) return invalid(FIELDS.projectId);
 
 		const link = `${url.origin}/editor/${track.id}`;
-		let recordId: string | null;
+		let saved: { recordId: string; redo: boolean } | null;
 		try {
-			recordId = await db.transaction(async (tx) => {
+			saved = await db.transaction(async (tx) => {
 				await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
-				const [already] = await tx
-					.select({ id: submissions.id })
+				const earlier = await tx
+					.select({ status: submissions.status })
 					.from(submissions)
-					.where(eq(submissions.userId, user.id))
-					.limit(1);
-				if (already || (await inAirtable(hackatimeId, user.email))) return null;
+					.where(eq(submissions.userId, user.id));
+				const redo = canRedo(earlier.map((s) => s.status));
+				if (earlier.length && !redo) return null;
+				if (!redo && (await inAirtable(hackatimeId, user.email))) return null;
 
 				await tx.insert(submissions).values({
 					userId: user.id,
@@ -164,28 +242,14 @@ export const actions = {
 					lapseUrl: lapseLinks.join(', '),
 					description: values.description
 				});
-				return createRecord({
+				const recordId = await upsertRecord({
+					...Object.fromEntries(Object.entries(AIRTABLE).map(([k, col]) => [col, values[k as Field]])),
 					'Code URL': link,
 					'Playable URL': link,
-					'How did you hear about this?': values.heardFrom,
-					'What are we doing well?': values.doingWell,
-					'How can we improve?': values.improve,
-					'First Name': values.firstName,
-					'Last Name': values.lastName,
 					Email: user.email,
-					Description: values.description,
-					'GitHub Username': values.githubUsername,
-					'Address (Line 1)': values.address1,
-					'Address (Line 2)': values.address2,
-					City: values.city,
-					'State / Province': values.state,
-					Country: values.country,
-					'ZIP / Postal Code': values.zip,
-					Birthday: values.birthday,
 					'Justification - Submitter Hackatime ID': String(hackatimeId),
-					'Justification - Lapse Links, comma-separated': lapseLinks.join(', '),
-					'Justification - Specific Technical Features': values.features,
-					'Justification - Additional Justification': [
+					[LAPSE_COLUMN]: lapseLinks.join(', '),
+					[NOTES_COLUMN]: [
 						`Project name: ${track.title}`,
 						user.slackId && `Slack ID: ${user.slackId}`,
 						bonus.length && `Bonuses: ${bonus.join(', ')}`
@@ -193,6 +257,7 @@ export const actions = {
 						.filter(Boolean)
 						.join('\n')
 				});
+				return { recordId, redo };
 			});
 		} catch (err) {
 			console.error('submission failed:', err);
@@ -201,13 +266,18 @@ export const actions = {
 				500
 			);
 		}
-		if (!recordId) return invalid('you already submitted! each person can submit once.', 409);
+		if (!saved) return invalid('you already submitted! each person can submit once.', 409);
 
-		try {
-			await uploadAttachment(recordId, 'Screenshot', screenshot);
-		} catch (err) {
-			console.error(`screenshot upload failed for ${recordId}:`, err);
-		}
+		if (newShot)
+			try {
+				await uploadAttachment(saved.recordId, 'Screenshot', newShot);
+			} catch (err) {
+				console.error(`screenshot upload failed for ${saved.recordId}:`, err);
+			}
+		await dm(
+			user.slackId,
+			saved.redo ? messages.resubmitted(track.title) : messages.submitted(track.title)
+		);
 		return { sent: true };
 	}
 };

@@ -467,6 +467,11 @@ chord = (t * root >> 3 & 31) + (t * root * 5 >> 5 & 31) + (t * root * 3 >> 4 & 3
 				make sure your <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a>
 				recording covers the time you spent on it.
 			</p>
+		{:else if track.value === 'club'}
+			<p class="callout">
+				before you submit, write a description under the editor explaining what your song is about,
+				then save. your club leader reads it when they look at your song!
+			</p>
 		{/if}
 		<p>
 			before you submit, check your song against the <a href="/requirements">requirements</a> to

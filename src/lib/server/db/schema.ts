@@ -32,6 +32,7 @@ export const projects = pgTable('projects', {
 		.notNull()
 		.references(() => users.id, { onDelete: 'cascade' }),
 	title: text('title').notNull().default('untitled'),
+	description: text('description').notNull().default(''),
 	code: text('code').notNull(),
 	mode: text('mode').notNull().default('bytebeat'),
 	sampleRate: integer('sample_rate').notNull().default(8000),

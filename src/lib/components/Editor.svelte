@@ -16,6 +16,7 @@
 	type Project = {
 		id: string;
 		title: string;
+		description: string;
 		code: string;
 		mode: string;
 		sampleRate: number;
@@ -37,6 +38,7 @@
 	let id = $state(project?.id ?? null);
 	let isOwner = $state(project?.isOwner ?? false);
 	let title = $state(project?.title ?? 'untitled');
+	let description = $state(project?.description ?? '');
 	let code = $state(project?.code ?? STARTER);
 	let mode = $state<Mode>((project?.mode as Mode) ?? 'bytebeat');
 	let rate = $state(project?.sampleRate ?? 8000);
@@ -68,7 +70,7 @@
 			mode = 'bytebeat';
 			rate = 8000;
 			try {
-				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, code, mode, rate }));
+				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, description, code, mode, rate }));
 			} catch {}
 			try {
 				replaceState('/editor', {});
@@ -78,6 +80,7 @@
 				const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
 				if (draft?.code) {
 					title = draft.title ?? title;
+					description = typeof draft.description === 'string' ? draft.description : '';
 					code = draft.code;
 					mode = MODES.includes(draft.mode) ? draft.mode : mode;
 					rate = RATES.includes(draft.rate) ? draft.rate : rate;
@@ -98,7 +101,7 @@
 			engine.setCode(code, mode, rate);
 			if (!id) {
 				try {
-					localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, code, mode, rate }));
+					localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, description, code, mode, rate }));
 				} catch {}
 			}
 		}, 250);
@@ -122,12 +125,12 @@
 		}
 	}
 
-	const snapshot = () => JSON.stringify({ title, code, mode, sampleRate: rate });
+	const snapshot = () => JSON.stringify({ title, description, code, mode, sampleRate: rate });
 
 	async function save() {
 		if (!loggedIn && !clubGuest) {
 			try {
-				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, code, mode, rate }));
+				localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, description, code, mode, rate }));
 				if (!id) dirty = false;
 			} catch {}
 			location.href = `/auth/login?next=${encodeURIComponent(page.url.pathname)}`;
@@ -242,6 +245,16 @@
 	<div class="main">
 		<div class="left" data-tour="code">
 			<CodeArea bind:value={code} oninput={changed} onkeydown={onKey} />
+			<label class="about">
+				<span>what's your song about?</span>
+				<textarea
+					bind:value={description}
+					oninput={changed}
+					rows="3"
+					maxlength="1000"
+					placeholder="explain your song: what it sounds like, what inspired it, any tricks you used"
+				></textarea>
+			</label>
 		</div>
 		<aside class="right">
 			<div class="scope" data-tour="scope">
@@ -373,6 +386,33 @@
 	.left {
 		display: flex;
 		flex-direction: column;
+	}
+	.about {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+		align-items: stretch;
+		text-align: left;
+		gap: 0.4rem;
+		margin-top: 1rem;
+	}
+	.about span {
+		font-size: 0.9rem;
+		color: var(--muted);
+	}
+	.about textarea {
+		font: inherit;
+		color: inherit;
+		background: var(--navy-2);
+		border: 2px solid var(--line);
+		padding: 0.6rem 0.8rem;
+		width: 100%;
+		box-sizing: border-box;
+		resize: vertical;
+	}
+	.about textarea:focus {
+		outline: none;
+		border-color: var(--orange);
 	}
 	.right {
 		display: flex;

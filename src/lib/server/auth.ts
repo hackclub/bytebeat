@@ -5,7 +5,8 @@ import { dev } from '$app/env';
 import {
 	HCAUTH_CLIENT_ID,
 	HCAUTH_CLIENT_SECRET,
-	HCAUTH_REDIRECT_URI
+	HCAUTH_REDIRECT_URI,
+	REVIEWER_EMAILS
 } from '$app/env/private';
 import { decrypt, encrypt } from './crypto.ts';
 import { db } from './db/index.ts';
@@ -20,6 +21,13 @@ export const SESSION_COOKIE = 'session';
 export const STATE_COOKIE = 'oauth_state';
 export const NEXT_COOKIE = 'post_login_redirect';
 
+
+const reviewers = REVIEWER_EMAILS.split(',')
+	.map((e) => e.trim().toLowerCase())
+	.filter(Boolean);
+
+export const isReviewer = (user: User | null) =>
+	!!user?.email && reviewers.includes(user.email.toLowerCase());
 
 export function safeNext(raw: string | null | undefined): string {
 	if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';

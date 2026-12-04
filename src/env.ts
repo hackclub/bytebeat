@@ -15,6 +15,8 @@ export const variables = defineEnvVars({
 		schema: (v) => v || 'http://localhost:8008/auth/hackatime/callback'
 	},
 	TOKEN_ENCRYPTION_KEY: { schema: optional },
+	SLACK_BOT_TOKEN: { schema: optional },
+	REVIEWER_EMAILS: { schema: optional },
 	AIRTABLE_TOKEN: { schema: optional },
 	AIRTABLE_BASE_ID: { schema: optional },
 	AIRTABLE_TABLE: { schema: (v) => v || 'YSWS Project Submission' }

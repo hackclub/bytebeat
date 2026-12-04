@@ -8,6 +8,7 @@ export const load = async ({ locals, params }) => {
 		project: {
 			id: p.id,
 			title: p.title,
+			description: p.description,
 			code: p.code,
 			mode: p.mode,
 			sampleRate: p.sampleRate,

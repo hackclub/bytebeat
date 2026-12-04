@@ -2,7 +2,7 @@
 	import SiteHeader from '#lib/components/layout/SiteHeader.svelte';
 	import SiteFooter from '#lib/components/layout/SiteFooter.svelte';
 
-	const BONUS = '+$2';
+	const BONUS = '+$3';
 </script>
 
 <svelte:head>
@@ -35,10 +35,10 @@
 	<h2>want more?</h2>
 	<p>
 		here are some extra things you can do to make your track even better, but they aren't required to get the reward.
-		each one you use in your project adds {BONUS} to your grant, so doing all three gets you $11 total!
+		each one you use in your project adds {BONUS} on top of the $5 base grant, so doing all three gets you $14 total!
 	</p>
 	<p class="callout">
-		each bonus needs at least <b>2 hours</b> of work on it, recorded with
+		each bonus needs at least <b>1 hour</b> of work on it, recorded with
 		<a href="https://lapse.hackclub.com">lapse</a>.
 	</p>
 	<ul class="bonuses">

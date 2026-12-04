@@ -7,8 +7,17 @@
 	let { data, form } = $props();
 
 	const failed = $derived(form && 'values' in form ? form : null);
-	const v = $derived(failed?.values);
-	const done = $derived(data.submissions.length > 0 || (form && 'sent' in form));
+	const v = $derived(failed?.values ?? data.previous?.values);
+	const ticked = $derived(failed?.bonus ?? data.previous?.bonus ?? []);
+	const done = $derived(
+		data.submissions.some((s) => s.status !== 'changes') || (form && 'sent' in form)
+	);
+	const redo = $derived(!done && data.redo);
+	const STATUS: Record<string, string> = {
+		pending: 'waiting for review',
+		approved: 'approved',
+		changes: 'needs changes'
+	};
 
 	let sending = $state(false);
 	let preview = $state('');
@@ -76,8 +85,15 @@
 			come back here.
 		</p>
 	{:else}
+		{#if redo}
+			<p class="notice" role="status">
+				a reviewer asked for changes to your project. check your slack dms to see what to fix. your
+				last answers are filled in below, so change what you need and submit again.
+			</p>
+		{/if}
 		<p class="notice warn" role="note">
-			<b>you only get one try!</b> once you submit, you can't change it or submit again. check your
+			<b>you only get one try!</b> once you submit, you can't change it or submit again (unless a
+			reviewer asks you for changes). check your
 			song against the <a href="/requirements">requirements</a> first.
 		</p>
 		<p>
@@ -114,12 +130,16 @@
 			{@render area('features', 'your 2-3 unique features')}
 			<label>
 				<span>screenshot</span>
-				<small>your project in the editor (image, under 5 MB)</small>
+				<small
+					>your project in the editor (image, under 5 MB){redo
+						? '. leave it empty to keep your old one.'
+						: ''}</small
+				>
 				<input
 					name="screenshot"
 					type="file"
 					accept="image/*"
-					required
+					required={!redo}
 					onchange={(e) => showPreview(e.currentTarget.files?.[0])}
 				/>
 				{#if preview}<img class="preview" src={preview} alt="your screenshot" />{/if}
@@ -129,7 +149,7 @@
 				<legend>bonuses you did (optional)</legend>
 				{#each data.bonuses as b (b)}
 					<label class="check">
-						<input type="checkbox" name="bonus" value={b} checked={failed?.bonus?.includes(b)} />
+						<input type="checkbox" name="bonus" value={b} checked={ticked.includes(b)} />
 						{b}
 					</label>
 				{/each}
@@ -189,7 +209,7 @@
 				{#each data.submissions as s (s.id)}
 					<li>
 						<a href="/editor/{s.projectId}">{s.title}</a>
-						<span class="muted">{s.status}, {s.createdAt.toLocaleDateString()}</span>
+						<span class="muted">{STATUS[s.status] ?? s.status}, {s.createdAt.toLocaleDateString()}</span>
 					</li>
 				{/each}
 			</ul>

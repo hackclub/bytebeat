@@ -97,7 +97,7 @@ export async function unlinkHackatime(user: User) {
 		.where(eq(users.id, user.id));
 }
 
-const tokenOf = (user: User) => (user.hackatimeToken ? decrypt(user.hackatimeToken) : null);
+const tokenOf = (user: Pick<User, 'hackatimeToken'>) => (user.hackatimeToken ? decrypt(user.hackatimeToken) : null);
 
 export async function linkedHackatimeBanned(user: User) {
 	const token = tokenOf(user);
@@ -116,7 +116,7 @@ export async function hackatimeSeconds(user: User, startDate?: string, endDate?:
 	return r?.total_seconds ?? null;
 }
 
-export async function hackatimeProjects(user: User) {
+export async function hackatimeProjects(user: Pick<User, 'hackatimeToken'>) {
 	const token = tokenOf(user);
 	if (!token) return null;
 	const r = await api<{ projects: HackatimeProject[] }>(token, 'projects');

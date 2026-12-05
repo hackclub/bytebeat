@@ -39,7 +39,7 @@ export async function recordFor(hackatimeId: number): Promise<Record<string, unk
 	return (await request(`${tableUrl()}?${q}`)).records[0]?.fields ?? null;
 }
 
-export async function upsertRecord(fields: Record<string, string>): Promise<string> {
+export async function upsertRecord(fields: Record<string, string | number>): Promise<string> {
 	const body = { performUpsert: { fieldsToMergeOn: [PERSON] }, records: [{ fields }] };
 	return (await request(tableUrl(), body, 'PATCH')).records[0].id;
 }

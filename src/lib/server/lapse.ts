@@ -7,6 +7,7 @@ export type Lapse = {
 	found: boolean;
 	seconds: number;
 	processing: boolean;
+	createdAt: Date | null;
 	owner: { handle: string; slackId: string | null; hackatimeId: string | null } | null;
 };
 
@@ -18,6 +19,21 @@ export function isLapseLink(s: string) {
 		u.hostname === 'lapse.hackclub.com' &&
 		/^\/timelapse\/[\w-]+\/?$/.test(u.pathname)
 	);
+}
+
+function toLapse(t: any, link = `https://lapse.hackclub.com/timelapse/${t.id}`): Lapse {
+	return {
+		link,
+		found: true,
+		seconds: Math.round(Number(t.duration) || 0),
+		processing: !t.playbackUrl,
+		createdAt: t.createdAt ? new Date(Number(t.createdAt)) : null,
+		owner: {
+			handle: String(t.owner?.handle ?? ''),
+			slackId: t.owner?.slackId ?? null,
+			hackatimeId: t.owner?.hackatimeId ?? null
+		}
+	};
 }
 
 const cache = new Map<string, { at: number; lapse: Lapse }>();
@@ -33,20 +49,9 @@ async function fetchLapse(link: string): Promise<Lapse> {
 	const json = await res.json().catch(() => null);
 	let lapse: Lapse;
 	if (json?.ok) {
-		const t = json.data.timelapse;
-		lapse = {
-			link,
-			found: true,
-			seconds: Math.round(Number(t.duration) || 0),
-			processing: !t.playbackUrl,
-			owner: {
-				handle: String(t.owner?.handle ?? ''),
-				slackId: t.owner?.slackId ?? null,
-				hackatimeId: t.owner?.hackatimeId ?? null
-			}
-		};
+		lapse = toLapse(json.data.timelapse, link);
 	} else if (json?.error === 'NOT_FOUND') {
-		lapse = { link, found: false, seconds: 0, processing: false, owner: null };
+		lapse = { link, found: false, seconds: 0, processing: false, createdAt: null, owner: null };
 	} else {
 		throw new Error(`lapse failed (${res.status}): ${JSON.stringify(json)?.slice(0, 200)}`);
 	}
@@ -77,6 +82,42 @@ export async function checkLapses(
 	} catch (err) {
 		console.error('could not check lapse:', err);
 		return { reached: false, lapses: [], seconds: 0 };
+	}
+}
+
+/**danke lapse for being so goated */
+
+export type ProjectLapses = {
+	name: string;
+	lapses: Lapse[];
+	hidden: number;
+	seconds: number;
+};
+export type ProjectCheck = { reached: boolean; projects: ProjectLapses[]; seconds: number };
+
+export async function lapsesForProjects(hackatimeId: number, names: string[]): Promise<ProjectCheck> {
+	try {
+		const projects = await Promise.all(
+			names.map(async (name) => {
+				const q = new URLSearchParams({ hackatimeUserId: String(hackatimeId), projectKey: name });
+				const res = await fetch(`${API}/hackatime/timelapsesForProject?${q}`, {
+					signal: AbortSignal.timeout(10_000)
+				});
+				const json = await res.json().catch(() => null);
+				if (!json?.ok) throw new Error(`lapse failed (${res.status}): ${JSON.stringify(json)?.slice(0, 200)}`);
+				const lapses: Lapse[] = json.data.timelapses.map((t: unknown) => toLapse(t));
+				return {
+					name,
+					lapses,
+					hidden: Math.max(0, Number(json.data.count) - lapses.length),
+					seconds: lapses.reduce((n, l) => n + l.seconds, 0)
+				};
+			})
+		);
+		return { reached: true, projects, seconds: projects.reduce((n, p) => n + p.seconds, 0) };
+	} catch (err) {
+		console.error('could not check lapse:', err);
+		return { reached: false, projects: [], seconds: 0 };
 	}
 }
 

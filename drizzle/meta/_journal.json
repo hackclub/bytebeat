@@ -29,6 +29,13 @@
       "when": 1796393323801,
       "tag": "0003_project_description",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796426539795,
+      "tag": "0004_hackatime_projects",
+      "breakpoints": true
     }
   ]
 }

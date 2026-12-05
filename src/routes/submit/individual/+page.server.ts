@@ -9,7 +9,8 @@ import {
 	uploadAttachment
 } from '#lib/server/airtable.ts';
 import { dm, messages } from '#lib/server/slack.ts';
-import { checkLapses, formatTime, isLapseLink, neededSeconds } from '#lib/server/lapse.ts';
+import { formatTime, lapsesForProjects, neededSeconds, type ProjectLapses } from '#lib/server/lapse.ts';
+import { hackatimeProjects } from '#lib/server/hackatime.ts';
 import { db } from '#lib/server/db/index.ts';
 import { projects, submissions, users } from '#lib/server/db/schema.ts';
 import { listProjects } from '#lib/server/projects.ts';
@@ -22,7 +23,6 @@ const FIELDS = {
 	projectId: 'pick one of your saved tracks.',
 	description: 'tell us what your project is about.',
 	features: 'list the 2-3 unique features you added.',
-	lapseLinks: 'paste the link to every timelapse you recorded.',
 	firstName: 'enter your first name.',
 	lastName: 'enter your last name.',
 	birthday: 'enter your birthday.',
@@ -65,6 +65,15 @@ const AIRTABLE = {
 	improve: 'How can we improve?'
 } as const satisfies Partial<Record<Field, string>>;
 const LAPSE_COLUMN = 'Justification - Lapse Links, comma-separated';
+const HACKATIME_COLUMN = 'Justification - Hackatime Project Name(s) + Date Range(s)';
+const MAX_PROJECTS = 10;
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+function describeProject(p: ProjectLapses, codingSeconds: number) {
+	const dates = p.lapses.map((l) => l.createdAt).filter((d): d is Date => !!d).sort((a, b) => +a - +b);
+	const range = dates.length ? `, ${day(dates[0])} to ${day(dates.at(-1)!)}` : '';
+	return `${p.name}: ${formatTime(p.seconds)} of lapse in ${p.lapses.length} timelapse${p.lapses.length === 1 ? '' : 's'}${range} (${formatTime(codingSeconds)} coding on hackatime)`;
+}
 const NOTES_COLUMN = 'Justification - Additional Justification';
 
 const canRedo = (statuses: string[]) =>
@@ -80,7 +89,6 @@ async function previousAnswers(hackatimeId: number) {
 	const values: Partial<Record<Field, string>> = Object.fromEntries(
 		Object.entries(AIRTABLE).map(([k, col]) => [k, text(col)])
 	);
-	values.lapseLinks = text(LAPSE_COLUMN);
 	values.projectId = text('Code URL').split('/editor/')[1] ?? '';
 	const bonus = (text(NOTES_COLUMN).match(/^Bonuses: (.+)$/m)?.[1] ?? '')
 		.split(',')
@@ -118,6 +126,7 @@ export const load = async ({ locals, cookies }) => {
 				projectId: submissions.projectId,
 				title: projects.title,
 				status: submissions.status,
+				hackatimeProjects: submissions.hackatimeProjects,
 				createdAt: submissions.createdAt
 			})
 			.from(submissions)
@@ -126,12 +135,19 @@ export const load = async ({ locals, cookies }) => {
 			.orderBy(desc(submissions.createdAt)),
 		authDetails(cookies)
 	]);
+	const coding = await hackatimeProjects(user).catch(() => null);
 	const known = fromAuth(details);
 	const redo = canRedo(sent.map((s) => s.status));
 
 	return {
 		redo,
 		previous: redo && user.hackatimeUserId ? await previousAnswers(user.hackatimeUserId) : null,
+		pickedBefore: redo ? (sent[0]?.hackatimeProjects.split('\n').filter(Boolean) ?? []) : [],
+		hackatime:
+			coding
+				?.filter((p) => !p.archived && p.total_seconds > 0)
+				.sort((a, b) => (b.most_recent_heartbeat ?? '').localeCompare(a.most_recent_heartbeat ?? ''))
+				.map((p) => ({ name: p.name, time: formatTime(p.total_seconds) })) ?? null,
 		projects: mine,
 		submissions: sent,
 		bonuses: BONUSES,
@@ -164,7 +180,8 @@ export const actions = {
 		) as Record<Field, string>;
 		const bonus = form.getAll('bonus').map(String).filter((b) => BONUSES.includes(b));
 		const screenshot = form.get('screenshot');
-		const invalid = (error: string, status = 400) => fail(status, { error, values, bonus });
+		const picked = [...new Set(form.getAll('hackatimeProject').map(String).filter(Boolean))];
+		const invalid = (error: string, status = 400) => fail(status, { error, values, bonus, picked });
 
 		if (!airtableReady()) return invalid("submissions aren't open yet.", 503);
 
@@ -177,31 +194,25 @@ export const actions = {
 		if (age > MAX_AGE) return invalid(TOO_OLD, 403);
 		if (age < 0) return invalid('that birthday is in the future. check it and try again.');
 
-		const lapseLinks = [...new Set(values.lapseLinks.split(/[\s,]+/).filter(Boolean))];
-		if (!lapseLinks.length) return invalid(FIELDS.lapseLinks);
-		const notLapse = lapseLinks.find((l) => !isLapseLink(l));
-		if (notLapse)
-			return invalid(
-				`"${notLapse.slice(0, 100)}" isn't a lapse timelapse link. they look like https://lapse.hackclub.com/timelapse/...`
-			);
-		if (lapseLinks.length > 20) return invalid("that's a lot of timelapses! send 20 or fewer.");
+		if (!picked.length) return invalid('pick the hackatime project(s) you made this in.');
+		if (picked.length > MAX_PROJECTS) return invalid(`pick ${MAX_PROJECTS} hackatime projects or fewer.`);
+		const coding = await hackatimeProjects(user).catch(() => null);
+		if (!coding) return invalid("couldn't reach hackatime. try again in a minute.", 503);
+		const codingOf = new Map(coding.map((p) => [p.name, p.total_seconds]));
+		const unknown = picked.find((n) => !codingOf.has(n));
+		if (unknown) return invalid(`"${unknown.slice(0, 100)}" isn't one of your hackatime projects.`);
 
-		const lapse = await checkLapses(lapseLinks, { slackId: user.slackId, hackatimeId });
+		const lapse = await lapsesForProjects(hackatimeId, picked);
 		if (lapse.reached) {
-			const missing = lapse.lapses.find((l) => !l.found);
-			if (missing)
+			const hidden = lapse.projects.reduce((n, p) => n + p.hidden, 0);
+			const unlistedHint = hidden
+				? ` you have ${hidden} unlisted timelapse${hidden === 1 ? '' : 's'} on ${hidden === 1 ? 'it' : 'them'}: make ${hidden === 1 ? 'it' : 'them'} public on lapse so we can count ${hidden === 1 ? 'it' : 'them'}.`
+				: '';
+			if (!lapse.seconds)
 				return invalid(
-					`couldn't find ${missing.link} on lapse. check the link, and make sure the timelapse is published.`
-				);
-			const notMine = lapse.lapses.find((l) => l.mine === false);
-			if (notMine)
-				return invalid(
-					`${notMine.link} was recorded by someone else (@${notMine.owner?.handle}). only send your own timelapses.`
-				);
-			const processing = lapse.lapses.find((l) => l.processing);
-			if (processing)
-				return invalid(
-					`${processing.link} is still processing on lapse. wait a few minutes, then submit again.`
+					hidden
+						? `we can't see any public lapse timelapses on ${picked.join(', ')}.${unlistedHint}`
+						: `${picked.join(', ')} only has coding time, no lapse timelapses. bytebeat needs lapse recordings: record with lapse and send them to your hackatime project, then submit again.`
 				);
 			const needed = neededSeconds(bonus.length);
 			if (lapse.seconds < needed)
@@ -209,9 +220,16 @@ export const actions = {
 					`your timelapses add up to ${formatTime(lapse.seconds)}, but you need at least ${formatTime(needed)}` +
 						(bonus.length
 							? ` (1 hour for your song, plus 1 hour for each bonus you picked).`
-							: '. record some more with lapse, then add the new link.')
+							: '. record some more with lapse.') +
+						unlistedHint
 				);
 		}
+		const lapseLinks = lapse.projects.flatMap((p) => p.lapses.map((l) => l.link));
+		const hackatimeSummary = lapse.reached
+			? lapse.projects.map((p) => describeProject(p, codingOf.get(p.name) ?? 0)).join('\n')
+			: picked
+					.map((n) => `${n} (${formatTime(codingOf.get(n) ?? 0)} coding on hackatime, lapse not checked)`)
+					.join('\n');
 
 		const statuses = await db
 			.select({ status: submissions.status })
@@ -249,6 +267,7 @@ export const actions = {
 					userId: user.id,
 					projectId: track.id,
 					lapseUrl: lapseLinks.join(', '),
+					hackatimeProjects: picked.join('\n'),
 					description: values.description
 				});
 				const recordId = await upsertRecord({
@@ -258,6 +277,7 @@ export const actions = {
 					Email: user.email,
 					'Justification - Submitter Hackatime ID': String(hackatimeId),
 					[LAPSE_COLUMN]: lapseLinks.join(', '),
+					[HACKATIME_COLUMN]: hackatimeSummary,
 					[NOTES_COLUMN]: [
 						`Project name: ${track.title}`,
 						user.slackId && `Slack ID: ${user.slackId}`,

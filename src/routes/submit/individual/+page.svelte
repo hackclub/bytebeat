@@ -9,6 +9,7 @@
 	const failed = $derived(form && 'values' in form ? form : null);
 	const v = $derived(failed?.values ?? data.previous?.values);
 	const ticked = $derived(failed?.bonus ?? data.previous?.bonus ?? []);
+	const pickedProjects = $derived(failed?.picked ?? data.pickedBefore);
 	const done = $derived(
 		data.submissions.some((s) => s.status !== 'changes') || (form && 'sent' in form)
 	);
@@ -144,7 +145,25 @@
 				/>
 				{#if preview}<img class="preview" src={preview} alt="your screenshot" />{/if}
 			</label>
-			{@render area('lapseLinks', 'every lapse timelapse link, comma separated', 'like https://lapse.hackclub.com/timelapse/6nlke0-j60YQ', 3)}
+			<fieldset>
+				<legend>hackatime project(s) you made this in</legend>
+				<small>
+					record with <a href="https://lapse.hackclub.com" target="_blank" rel="noopener">lapse</a> and send
+					your timelapses to this project. we count your public lapse time, not just coding time.
+				</small>
+				{#if data.hackatime === null}
+					<p class="notice" role="alert">couldn't load your hackatime projects. reload the page to try again.</p>
+				{:else if data.hackatime.length === 0}
+					<p class="notice">you don't have any hackatime projects with time on them yet.</p>
+				{:else}
+					{#each data.hackatime as p (p.name)}
+						<label class="check">
+							<input type="checkbox" name="hackatimeProject" value={p.name} checked={pickedProjects.includes(p.name)} />
+							{p.name} <span class="muted">({p.time} coding)</span>
+						</label>
+					{/each}
+				{/if}
+			</fieldset>
 			<fieldset>
 				<legend>bonuses you did (optional)</legend>
 				{#each data.bonuses as b (b)}

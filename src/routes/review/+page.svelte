@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SiteHeader from '#lib/components/layout/SiteHeader.svelte';
-	import SiteFooter from '#lib/components/layout/SiteFooter.svelte';
+	import ReviewForm from './ReviewForm.svelte';
 
 	let { data, form } = $props();
 
@@ -55,7 +55,7 @@
 			</header>
 			<p class="muted">
 				{s.username ?? s.firstName ?? 'someone'} · {s.email || 'no email'} ·
-				{#if s.slackId}slack <code>{s.slackId}</code>{:else}<b>no slack id, they won't get a dm</b>{/if}
+				{#if s.slackId}<a href="https://hackclub.slack.com/team/{s.slackId}" target="_blank" rel="noopener">slack {s.slackId}</a>{:else}<b>no slack id, they won't get a dm</b>{/if}
 				· {s.createdAt.toLocaleString()}
 			</p>
 
@@ -65,8 +65,23 @@
 					<p class="text">{s.description}</p>
 					<h3>unique features</h3>
 					<p class="text">{s.airtable?.features || '—'}</p>
-					<h3>notes</h3>
-					<p class="text">{s.airtable?.extra || '—'}</p>
+					<h3>bonuses</h3>
+					<p class="text">{s.bonuses.join(', ') || 'none'}</p>
+					{#if s.hackatime.length}
+						<h3>hackatime projects</h3>
+						<ul>
+							{#each s.hackatime as p (p.name)}
+								<li>
+									<b>{p.name}</b> · {p.coding ?? '?'} coding
+									{#if s.lapse.reached}
+										· {p.lapse} lapse ({p.count})
+										{#if p.count === 0}<b class="warn">only coding time, no lapses</b>{/if}
+										{#if p.hidden}<span class="muted">+{p.hidden} unlisted we can't see</span>{/if}
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
 					<h3>lapse</h3>
 					{#if !s.lapse.reached}
 						<p class="warn">couldn't reach lapse, so the time isn't checked. try reloading.</p>
@@ -111,22 +126,10 @@
 				<p class="notice" role="alert">{form.error}</p>
 			{/if}
 
-			<form method="POST">
-				<input type="hidden" name="id" value={s.id} />
-				<label>
-					<span>note for them (sent in the dm)</span>
-					<textarea name="note" rows="3" required maxlength="2000"></textarea>
-				</label>
-				<div class="actions">
-					<button class="btn" name="decision" value="approved">approve</button>
-					<button class="btn ghost" name="decision" value="changes">needs changes</button>
-				</div>
-			</form>
+			<ReviewForm submission={s} reviewerSlackId={data.reviewerSlackId} />
 		</article>
 	{/each}
 </main>
-
-<SiteFooter />
 
 <style>
 	main {
@@ -203,29 +206,6 @@
 		margin: 0;
 		padding-left: 1.2rem;
 		overflow-wrap: anywhere;
-	}
-	form {
-		margin-top: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.8rem;
-	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-	}
-	textarea {
-		font: inherit;
-		color: inherit;
-		background: var(--navy);
-		border: 2px solid var(--line);
-		padding: 0.6rem 0.8rem;
-	}
-	.actions {
-		display: flex;
-		gap: 0.8rem;
-		flex-wrap: wrap;
 	}
 	.notice {
 		padding: 0.6rem 0.9rem;

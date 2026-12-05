@@ -1,0 +1,1 @@
+ALTER TABLE "submissions" ADD COLUMN "hackatime_projects" text DEFAULT '' NOT NULL;

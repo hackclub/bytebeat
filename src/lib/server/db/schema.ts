@@ -49,6 +49,7 @@ export const submissions = pgTable('submissions', {
 		.notNull()
 		.references(() => projects.id, { onDelete: 'cascade' }),
 	lapseUrl: text('lapse_url').notNull(),
+	hackatimeProjects: text('hackatime_projects').notNull().default(''),
 	description: text('description').notNull().default(''),
 	status: text('status').notNull().default('pending'),
 	createdAt: timestamp('created_at').notNull().defaultNow()

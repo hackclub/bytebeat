@@ -5,7 +5,7 @@ import { isReviewer } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import { projects, submissions, users } from '#lib/server/db/schema.ts';
 import { dm, messages } from '#lib/server/slack.ts';
-import { checkLapses, formatTime, lapsesForProjects, neededSeconds } from '#lib/server/lapse.ts';
+import { checkLapses, formatTime, lapseUserId, lapsesForProjects, neededSeconds } from '#lib/server/lapse.ts';
 import { hackatimeProjects } from '#lib/server/hackatime.ts';
 
 const DECISIONS = ['approved', 'changes'] as const;
@@ -112,14 +112,18 @@ export const load = async ({ locals }) => {
 			const bonuses = info?.extra.match(/^Bonuses: (.+)$/m)?.[1].split(',').map((b) => b.trim()) ?? [];
 			const needed = neededSeconds(bonuses.length);
 			const names = picked.split('\n').filter(Boolean);
-			const { lapse, projects } = names.length && hackatimeUserId
-				? await byProject(hackatimeUserId, names, hackatimeToken)
-				: { lapse: await byLink(lapseUrl, r.slackId, hackatimeUserId), projects: [] };
+			const [{ lapse, projects }, lapseId] = await Promise.all([
+				names.length && hackatimeUserId
+					? byProject(hackatimeUserId, names, hackatimeToken)
+					: byLink(lapseUrl, r.slackId, hackatimeUserId).then((lapse) => ({ lapse, projects: [] })),
+				hackatimeUserId ? lapseUserId(hackatimeUserId) : null
+			]);
 			return {
 				...r,
 				airtable: info,
 				bonuses,
 				hackatime: projects,
+				lapseAdmin: lapseId ? `https://lapse.hackclub.com/admin/user/${lapseId}` : null,
 				lapse: {
 					reached: lapse.reached,
 					links: lapse.links,

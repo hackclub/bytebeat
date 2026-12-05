@@ -121,6 +121,25 @@ export async function lapsesForProjects(hackatimeId: number, names: string[]): P
 	}
 }
 
+const lapseIds = new Map<number, string>();
+
+export async function lapseUserId(hackatimeId: number): Promise<string | null> {
+	const hit = lapseIds.get(hackatimeId);
+	if (hit) return hit;
+	try {
+		const res = await fetch(`${API}/user/query?hackatimeId=${hackatimeId}`, {
+			signal: AbortSignal.timeout(10_000)
+		});
+		const id = (await res.json())?.data?.user?.id;
+		if (typeof id !== 'string') return null;
+		lapseIds.set(hackatimeId, id);
+		return id;
+	} catch (err) {
+		console.error('could not look up lapse user:', err);
+		return null;
+	}
+}
+
 export const neededSeconds = (bonuses: number) => HOUR * (1 + bonuses);
 
 export function formatTime(seconds: number) {

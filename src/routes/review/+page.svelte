@@ -83,6 +83,13 @@
 						</ul>
 					{/if}
 					<h3>lapse</h3>
+					<p>
+						{#if s.lapseAdmin}
+							<a href={s.lapseAdmin} target="_blank" rel="noopener">their lapse account (admin)</a>
+						{:else}
+							<span class="muted">no lapse account found for their hackatime id</span>
+						{/if}
+					</p>
 					{#if !s.lapse.reached}
 						<p class="warn">couldn't reach lapse, so the time isn't checked. try reloading.</p>
 					{/if}

@@ -23,7 +23,7 @@
 				` to make this project, "${s.title}". In doing so they have done:\n${s.airtable?.features || '(no features listed)'}`,
 			mine.trim(),
 			s.hackatime.length &&
-				`Hackatime project${s.hackatime.length === 1 ? '' : 's'}:\n` +
+				`Hackatime project${s.hackatime.length === 1 ? '' : 's'} submitted:\n` +
 					s.hackatime
 						.map((p) => `- ${p.name}: ${p.lapse ?? 'unknown'} of Lapse in ${p.count} timelapse${p.count === 1 ? '' : 's'}, ${p.coding ?? 'unknown'} coding`)
 						.join('\n'),
